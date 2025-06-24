@@ -1,0 +1,15 @@
+[tool.poetry]
+name = "riverjoin"
+version = "0.1.0"
+description = ""
+authors = ["supathdhitalGEO <sdhital@crimson.ua.edu>"]
+readme = "README.md"
+packages = [{include = "riverjoin", from = "src"}]
+
+[tool.poetry.dependencies]
+python = "^3.11"
+
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
