@@ -1,15 +1,17 @@
-[tool.poetry]
-name = "riverjoin"
+[project]
+name = "riverjoin-py"
 version = "0.1.0"
-description = ""
-authors = ["supathdhitalGEO <sdhital@crimson.ua.edu>"]
+description = "This is a river join implementation in Python."
+authors = [{ name = "Supath Dhital", email = "sdhital@crimson.ua.edu" }, { name = "Yixian Che", email = "ychen223@ua.edu" }]
 readme = "README.md"
-packages = [{include = "riverjoin", from = "src"}]
+requires-python = ">=3.10"
 
-[tool.poetry.dependencies]
-python = "^3.11"
+[project.urls]
+Homepage = "https://github.com/sdmlua/riverjoin_py"
 
+[tool.setuptools]
+package-dir = {"" = "src"}
 
 [build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
