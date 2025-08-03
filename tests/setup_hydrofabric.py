@@ -22,7 +22,6 @@ def test_clipping():
         join_fl=join_fl,
         target_fl=target_fl,
         join_fl_layer=join_fl_layer,
-        target_fl_layer=target_fl_layer,
-        boundary=boundary
+        target_fl_layer=target_fl_layer
     )
     print("Clipping test completed successfully.")

@@ -54,7 +54,6 @@ class clip_flowlines:
         self.output_clip = self.project_paths.output_reach_gpkg
 
         self.clip()
-        print(f"Clipping completed. Output written to: {self.output_clip}")
 
     def _read_data(self, path: str, layer: Optional[str]) -> gpd.GeoDataFrame:
         """Helper to read file, handling shapefiles (no layer) vs GPKG/GDB (with layer)"""
