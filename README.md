@@ -1,7 +1,7 @@
 # Framework for Spatially Joining two Hydrofabric Flowlines
 <hr style="border: 1px solid black; margin: 0;"> 
 
-## Running the Code
+## Update the code
 ```bash
 git clone https://github.com/sdmlua/riverjoin_py
 cd riverjoin_py
@@ -24,4 +24,8 @@ uv pip install -e ".[dev]"
 #Then add/edit modules under the src/ and run the code through the tests
 #For instance
 pytest tests/spatial_join.py
+```
+Once all changes are made, update the code style with ```black``` code formatter.
+```bash
+black .
 ```

@@ -3,6 +3,7 @@ from riverjoin_py.setup_hydrofabric import clip_flowlines
 from riverjoin_py.flowlines_buffer import StreamNetworkExtractor
 from riverjoin_py.traced_downstream import traced_downstream
 from riverjoin_py.situation_checker import check_situation
+from riverjoin_py.create_perpendicularlines import create_nodes, generate_perpendicular_line
 
 
 __all__ = [
@@ -10,5 +11,7 @@ __all__ = [
     "clip_flowlines",
     "StreamNetworkExtractor",
     "traced_downstream",
-    "check_situation"
+    "check_situation",
+    "create_nodes",
+    "generate_perpendicular_line"
 ]
