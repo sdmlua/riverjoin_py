@@ -2,9 +2,20 @@
 name = "riverjoin-py"
 version = "0.1.0"
 description = "This is a river join implementation in Python."
+<<<<<<< HEAD
 authors = [{ name = "Supath Dhital", email = "sdhital@crimson.ua.edu" }, { name = "Yixian Che", email = "ychen223@ua.edu" }]
 readme = "README.md"
 requires-python = ">=3.10"
+=======
+authors = [{ name = "Supath Dhital", email = "sdhital@crimson.ua.edu" }, { name = "Yixian Chen", email = "ychen223@ua.edu" }]
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "geopandas",
+  "pathlib",
+  "fiona",
+]
+>>>>>>> main
 
 [project.urls]
 Homepage = "https://github.com/sdmlua/riverjoin_py"
@@ -15,3 +26,12 @@ package-dir = {"" = "src"}
 [build-system]
 requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
+<<<<<<< HEAD
+=======
+
+[project.optional-dependencies]
+dev = [
+  "pytest",
+  "black"
+]
+>>>>>>> main
