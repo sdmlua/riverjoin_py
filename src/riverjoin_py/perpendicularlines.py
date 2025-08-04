@@ -218,3 +218,85 @@ class generate_perpendicular_line:
         if geom is not None and geom.is_valid and np.isfinite(geom.length) and geom.length > 0:
             return geom
         return None
+
+#Remove the perpendicular lines which intersect with alteady traced stream networks
+class PerpendicularCleaner:
+    """
+    Removes perpendicular lines that intersect traced flowlines.
+
+    - Reads traced flowlines and perpendicular lines
+    - Performs spatial join to find intersections
+    - Removes intersecting lines
+    - Writes cleaned result to a new layer
+    """
+
+    def __init__(
+        self,
+        spacing: float = 200,  # in meters
+        perp_line_length: float = 600,  # in meters
+        identifier: Optional[str] = None
+    ):
+        self.identifier = identifier
+        self.spacing = spacing
+        self.perp_line_length = perp_line_length
+        
+        suffix = f"_{self.identifier}" if self.identifier else ""
+        self.perp_layer = f"perp_lines_len{self.float_to_tag(perp_line_length)}_space{self.float_to_tag(spacing)}m{suffix}"
+
+
+        # If user provided an identifier, use it to create unique layer names
+        if identifier:
+            self.traced_layer = f"join_fl_traced_extracted_reaches_{identifier}"
+            self.output_layer = f"perp_lines_notcross_{identifier}"
+        else:
+            self.traced_layer = "join_fl_traced_extracted_reaches"
+            self.output_layer = f"perp_lines_notcross"
+
+        # Get project paths
+        self.project_paths = setup_project.only_paths()
+        self.output_reach_gpkg = self.project_paths.output_reach_gpkg
+        self.output_reach_point_perp_gpkg = self.project_paths.output_reach_point_perp_gpkg
+
+        self.result_layer = None
+        self.run()
+
+    def run(self):
+        self.result_layer = self.clean()
+
+    @staticmethod
+    def float_to_tag(x: float) -> str:
+        return f"{x:g}".replace(".", "p")
+    
+    def clean(self) -> str:
+        # Read traced flowlines and perpendicular lines
+        traced_gdf = gpd.read_file(self.output_reach_gpkg, layer=self.traced_layer)
+        perp_gdf = gpd.read_file(self.output_reach_point_perp_gpkg, layer=self.perp_layer)
+
+        # Align CRS if needed
+        if traced_gdf.crs != perp_gdf.crs:
+            perp_gdf = perp_gdf.to_crs(traced_gdf.crs)
+
+        # Find intersecting perpendiculars
+        joined = gpd.sjoin(
+            perp_gdf,
+            traced_gdf,
+            how="inner",
+            predicate="intersects"
+        )
+        intersecting_idx = joined.index.unique()
+
+        # Drop intersecting lines
+        if len(intersecting_idx) > 0:
+            perp_notcross_gdf = perp_gdf.drop(index=intersecting_idx)
+        else:
+            perp_notcross_gdf = perp_gdf.copy()
+
+        # Save cleaned layer
+        perp_notcross_gdf.to_file(
+            self.output_reach_point_perp_gpkg,
+            layer=self.output_layer,
+            driver="GPKG"
+        )
+
+        print(f"Wrote non‐crossing perpendicular lines to {self.output_reach_point_perp_gpkg}/{self.output_layer}")
+        return self.output_layer
