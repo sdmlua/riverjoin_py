@@ -1,9 +1,4 @@
 import riverjoin_py as rj
-<<<<<<< HEAD
-
-# Test the clipping functionality
-def test_clipping():
-=======
 from pathlib import Path
 
 # Defining the flowlines path for the testing
@@ -30,4 +25,3 @@ def test_clipping():
         target_fl_layer=target_fl_layer
     )
     print("Clipping test completed successfully.")
->>>>>>> main

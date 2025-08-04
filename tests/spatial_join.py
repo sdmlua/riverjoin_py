@@ -1,3 +1,4 @@
+from numpy import spacing
 import riverjoin_py as rj
 from pathlib import Path
 
@@ -22,18 +23,71 @@ output_clip_layer = None  # Layer name for the clipped geopackage, if not provid
 #     )
 #     print("Buffer intersection test completed successfully.")
     
-#Step 2 - Traced the downstream disconnected segments 
-def test_traced_downstream():
-    rj.traced_downstream(
-        unique_id = "LINKNO",
-        unique_id_nextDown = "DSLINKNO",    # NextDownID column name in the join flowlines
-        join_fl = join_fl,
-        join_fl_layer = join_fl_layer
-    )
-    print("Traced downstream test completed successfully.")
+# #Step 2 - Traced the downstream disconnected segments 
+# def test_traced_downstream():
+#     rj.traced_downstream(
+#         unique_id = "LINKNO",
+#         unique_id_nextDown = "DSLINKNO",    # NextDownID column name in the join flowlines
+#         join_fl = join_fl,
+#         join_fl_layer = join_fl_layer
+#     )
+#     print("Traced downstream test completed successfully.")
 
-#Step 3- Check the situation whether it needs further extraction or not
-def situation_check():
-    rj.check_situation(
+# #Step 3- Check the situation whether it needs further extraction or not
+# def test_situation_check():
+#     rj.check_situation(
+#     )
+#     print(f"Situation check completed with result")
+    
+# #Step 4: 4.1 - Create nodes for the perpendicular lines
+# def test_create_perpendicular_nodes():
+#     rj.create_nodes(
+#     target_reach_unique_id_field = 'reachid',
+#     spacing = 200, #default is 200m, can be adjusted as needed
+#     )   
+#     print("Perpendicular nodes created successfully.")
+    
+# #Step 4: 4.2 - Generate perpendicular lines along the nodes
+# def test_generate_perpendicular_lines():
+#     rj.generate_perpendicular_lines(
+#         spacing=200,  # Same spacing as used in create_nodes
+#         perp_line_length=600,  # can be changed as per requirement
+#     )
+#     print("Perpendicular lines generated successfully.")
+    
+
+# #Step 4: 4.3 - Clean the perpendicular lines which intersect with the flowlines that are already extracted in the previous steps
+# def test_clean_perpendicular_lines():
+#     rj.PerpendicularCleaner(
+#         spacing=200,  # Same spacing as used in create_nodes
+#         perp_line_length=600,  # Same length as used in generate_perpendicular_lines
+#     )
+#     print("Perpendicular lines cleaned successfully.")
+    
+# #Step 4: 4.4  - Perform the spatial join between the original flowlines and the remaining perpendicular lines
+# def test_spatial_join_with_perpendicular_lines():
+#     rj.SpatialJoinWithPerpendicularlines(
+#         join_fl = join_fl,
+#         join_fl_layer = join_fl_layer,
+#         unique_id = "LINKNO",
+#         min_join_count = 5, # Minimum number of perpendicular lines to consider a flowline valid, can be adjusted based on the dataset
+#         min_strm_order = 2,  # Minimum stream order to consider a flowline valid, can be adjusted based on the dataset
+#     )
+    
+# #Step 4: 4.5 - Merge the already extracted flowlines with the perpendicular based extracted flowlines
+# def test_merge_and_drop_duplicates():
+#     rj.merge_and_drop_duplicates(
+#         join_fl=join_fl,
+#         join_fl_layer=join_fl_layer
+#     )
+#     print("Merged and deduplicated flowlines successfully.")
+
+#Step 4: 4.6 - Reconstruct the disconnected segments, which gives the final output of the flowline network
+def test_reconstruct_disconnected_segments():
+    rj.ReconstructDisconnectedSegments(
+        unique_id = "LINKNO",
+        unique_id_nextDown = "DSLINKNO",
+        join_fl = join_fl
     )
-    print(f"Situation check completed with result")
+    print("Reconstructed disconnected segments successfully.")
+    
