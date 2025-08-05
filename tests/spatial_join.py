@@ -9,6 +9,13 @@ join_fl = Path(
 
 join_fl_layer = "streams_715"  # Layer name of the join_fl (if GPKG or GDB)
 
+target_fl = Path(
+    "/Users/supath/Downloads/MSResearch/RiverJoin/testdata/SWORDv16_flowlines.gpkg"
+)  # Path to target flowlines
+target_fl_layer = (
+    "global_sword_reaches_v16_OID32"  # Layer name of the target_fl (if GPKG or GDB)
+)
+
 boundary = Path('/Users/supath/Downloads/MSResearch/RiverJoin/testdata/test_boundary.shp')  # Path to an explicit boundary polygon for clipping else it uses the bbox of the join flowlines
 boundary_layer = None  # Layer name inside boundary (if GPKG or GDB) if SHP or kml or json, this can be None
 output_clip_layer = None  # Layer name for the clipped geopackage, if not provided it defaults to "ClippedFlowlines"
@@ -91,3 +98,14 @@ def test_reconstruct_disconnected_segments():
     )
     print("Reconstructed disconnected segments successfully.")
     
+
+#Vizualization of the flowlines
+def test_vizualization():
+    rj.VizualizeOutputInteractively(
+        join_fl = join_fl,
+        target_fl = target_fl,
+        target_reach_unique_id_field = 'reach_id',
+        unique_id = 'LINKNO',
+        join_fl_layer = join_fl_layer,
+        target_fl_layer = target_fl_layer
+    )

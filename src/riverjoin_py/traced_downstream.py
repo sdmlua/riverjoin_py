@@ -21,7 +21,7 @@ class traced_downstream:
         unique_id: str,
         unique_id_nextDown: str,
         join_fl: str,
-        join_fl_layer: str,
+        join_fl_layer: Optional[str] = None,
         identifier: Optional[str] = None,
     ):
         self.unique_id = unique_id
@@ -57,8 +57,11 @@ class traced_downstream:
 
     def read_data(self):
         self.extract_gdf = gpd.read_file(self.output_reach_gpkg, layer=self.extracted_layer)
-        self.orig_gdf = gpd.read_file(self.join_fl, layer=self.join_fl_layer)
-
+        if self.join_fl_layer is None:
+            self.orig_gdf = gpd.read_file(self.join_fl)
+        else:
+            self.orig_gdf = gpd.read_file(self.join_fl, layer=self.join_fl_layer)
+        
     def find_disconnected(self):
         hydro_ids = self.extract_gdf[self.unique_id].to_numpy()
         nextdown_ids = self.extract_gdf[self.unique_id_nextDown].to_numpy()

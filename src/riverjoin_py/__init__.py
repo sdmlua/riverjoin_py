@@ -7,7 +7,7 @@ from riverjoin_py.flowlines_buffer import StreamNetworkExtractor
 from riverjoin_py.traced_downstream import traced_downstream
 from riverjoin_py.situation_checker import check_situation
 from riverjoin_py.perpendicularlines import create_nodes, generate_perpendicular_lines, PerpendicularCleaner, SpatialJoinWithPerpendicularlines, merge_and_drop_duplicates, ReconstructDisconnectedSegments
-
+from riverjoin_py.interactive_map import VizualizeOutputInteractively
 
 __all__ = [
     "setup_project",
@@ -20,5 +20,6 @@ __all__ = [
     "PerpendicularCleaner",
     "SpatialJoinWithPerpendicularlines",
     "merge_and_drop_duplicates",
-    "ReconstructDisconnectedSegments"
+    "ReconstructDisconnectedSegments",
+    "VizualizeOutputInteractively"
 ]
