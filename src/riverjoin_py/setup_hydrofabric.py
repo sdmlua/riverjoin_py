@@ -4,6 +4,7 @@ from typing import Optional
 
 from .project_initialization import setup_project
 
+
 class clip_flowlines:
     """
     A class to clip target flowlines by either a provided boundary polygon
@@ -48,8 +49,8 @@ class clip_flowlines:
         self.output_clip_layer = (
             output_clip_layer if output_clip_layer else "ClippedFlowlines"
         )
-        
-        #get the output_clip path 
+
+        # get the output_clip path
         self.project_paths = setup_project()
         self.output_clip = self.project_paths.output_reach_gpkg
 
@@ -85,11 +86,10 @@ class clip_flowlines:
             else:
                 boundary_gdf = self._read_data(self.boundary, None)
         else:
-            
+
             # Fallback: use bounding envelope of join flowlines
             envelope = join_gdf.geometry.union_all().envelope
             boundary_gdf = gpd.GeoDataFrame({"geometry": [envelope]}, crs=join_gdf.crs)
-
 
         # Read target flowlines
         target_gdf = self._read_data(self.target_fl, self.target_fl_layer)
@@ -116,5 +116,5 @@ class clip_flowlines:
             raise ValueError(f"Unsupported output format: {out_ext}")
 
         print(f"Clipped flowlines written to: {self.output_clip}")
-        
+
         return clipped

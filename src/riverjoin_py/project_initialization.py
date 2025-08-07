@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 from typing import Optional, List, Dict
 
+
 # Creating a empty directory structure to store intermidiate GeoPackage files
 class setup_project:
     """Initializes the project directory structure for RiverJoin.
@@ -42,11 +43,9 @@ class setup_project:
         Returns a lightweight object with only the file paths assigned.
         Does NOT create any folders.
         """
-        obj = cls.__new__(cls) 
+        obj = cls.__new__(cls)
         obj.base_dir = base_dir or Path.cwd() / "RiverJoin" / "output"
-        obj.paths = {
-            name: str(obj.base_dir / name) for name in cls.gpkg_names
-        }
+        obj.paths = {name: str(obj.base_dir / name) for name in cls.gpkg_names}
         obj._assign_paths()
         return obj
 
@@ -57,4 +56,6 @@ class setup_project:
         self.output_reach_buffer_gpkg = self.paths["TempReachesBuffers.gpkg"]
         self.output_reach_point_perp_gpkg = self.paths["TempReachesPointsPerp.gpkg"]
         self.output_final_reach_gpkg = self.paths["FinalReaches.gpkg"]
-        self.output_final_reach_joined_gpkg = self.paths["FinalReaches_JoinedCommonID.gpkg"]
+        self.output_final_reach_joined_gpkg = self.paths[
+            "FinalReaches_JoinedCommonID.gpkg"
+        ]

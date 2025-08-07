@@ -3,6 +3,7 @@ from typing import Optional
 
 from .project_initialization import setup_project
 
+
 class check_situation:
     """
     Checks extraction situation for given flowline data.
@@ -17,7 +18,7 @@ class check_situation:
 
     def __init__(
         self,
-        identifier: Optional[str]= None,
+        identifier: Optional[str] = None,
         write_all_extracted: bool = True,
     ):
         self.identifier = identifier
@@ -33,8 +34,7 @@ class check_situation:
         else:
             self.extract_layer = "join_fl_extracted_reaches"
             self.traced_layer = "join_fl_traced_extracted_reaches"
-            
-        
+
         self.write_all_extracted = write_all_extracted
         self.situation: Optional[str] = None
 
@@ -60,7 +60,9 @@ class check_situation:
             .drop_duplicates(subset="geometry")
             .reset_index(drop=True)
         )
-        print(f"Read {len(self.extract_gdf)} extracted and {len(self.traced_gdf)} traced flowlines.")
+        print(
+            f"Read {len(self.extract_gdf)} extracted and {len(self.traced_gdf)} traced flowlines."
+        )
 
     def compare_counts(self):
         count_extract = len(self.extract_gdf)
@@ -68,7 +70,9 @@ class check_situation:
 
         if count_extract == 0:
             self.situation = "no_intersection"
-            print("There may be no intersection of extracted and target flowlines in this region.")
+            print(
+                "There may be no intersection of extracted and target flowlines in this region."
+            )
             return
 
         if count_trace == count_extract:
@@ -81,10 +85,14 @@ class check_situation:
                     self.output_final_reach_gpkg,
                     layer=output_layer,
                     driver="GPKG",
-                    mode="w"
+                    mode="w",
                 )
-                print(f"Final flowlines written to {self.output_final_reach_gpkg}/{output_layer}")
+                print(
+                    f"Final flowlines written to {self.output_final_reach_gpkg}/{output_layer}"
+                )
             return
 
         self.situation = "extract_upstream_others"
-        print("Upstream and other flowlines still need extraction (Please proceed to Next Step for all extraction).")
+        print(
+            "Upstream and other flowlines still need extraction (Please proceed to Next Step for all extraction)."
+        )
