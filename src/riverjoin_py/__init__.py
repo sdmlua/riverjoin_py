@@ -16,6 +16,7 @@ from riverjoin_py.perpendicularlines import (
 )
 from riverjoin_py.interactive_map import VizualizeOutputInteractively
 from riverjoin_py.compare_linelength import compare_linelength
+from riverjoin_py.attribute_transfer import NodeExtractor
 
 __all__ = [
     "setup_project",
@@ -31,4 +32,5 @@ __all__ = [
     "ReconstructDisconnectedSegments",
     "VizualizeOutputInteractively",
     "compare_linelength",
+    "NodeExtractor"
 ]
