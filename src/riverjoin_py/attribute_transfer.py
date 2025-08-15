@@ -210,3 +210,172 @@ class NodeExtractor:
                 )
 
         return gpd.GeoDataFrame(records, crs=lines_proj.crs)
+    
+class JoinNearestFLAttributes:
+    """
+    Join nearest flowline attributes to the nodes, then back to target flowlines.
+     - Read node points and flowlines.
+     - Reproject join_fl into nodes CRS if they differ.
+     - Compute 'reach_length_for_join' (metres) on join_fl:
+           - if geographic: temporarily project to UTM, measure, and bring back
+           - else: measure directly
+     - Nearest-geometry join: attach all flowline attributes to each node.
+     - Drop the flowline geometry from the node table.
+     - Join those node attributes back onto the target flowlines by `common_id`.
+     - Write out:
+         - nodes_with_attrs to output_gpkg/output_nodes_layer
+         - enriched flowlines to output_gpkg/output_flowlines_layer
+         - enriched flowlines (no geometry) as CSV alongside the GPKG
+    """
+    def __init__(
+        self,
+        common_id: str,
+        *,
+        identifier: Optional[str] = None,
+        join_fl_layer: Optional[str] = None,
+        output_nodes_layer: Optional[str] = None,
+        output_flowlines_layer: Optional[str] = None,
+        dedupe_by_common_id: bool = False,
+    ) -> None:
+        """
+        Parameters
+        ----------
+        common_id : str
+            Column shared between nodes and target flowlines used to merge attributes back.
+        identifier : Optional[str]
+            If provided, suffixes layer names like *_{identifier} to keep runs distinct.
+        output_nodes_layer : Optional[str]
+            Override output layer name for the nodes-with-attrs table.
+        output_flowlines_layer : Optional[str]
+            Override output layer name for the enriched flowlines table.
+        dedupe_by_common_id : bool, default False
+            If True, keep only the closest node per `common_id` before merging back.
+        autorun : bool, default True
+            Run the pipeline immediately on construction.
+        """
+        self.common_id = common_id
+        self.dedupe_by_common_id = dedupe_by_common_id
+        self.project_paths = setup_project.only_paths()
+        self.nodes_gpkg = self.project_paths.output_final_reach_joined_gpkg
+        self.join_fl_gpkg = self.project_paths.output_reach_gpkg
+        self.target_fl_gpkg = self.project_paths.output_final_reach_gpkg
+
+        self.output_gpkg = self.project_paths.output_final_reach_joined_gpkg
+        self.join_fl_layer = join_fl_layer if join_fl_layer else "ClippedFlowlines"
+        
+        if identifier:
+            self.nodes_layer = f"join_fl_final_reaches_nodes_{identifier}"
+            self.target_fl_layer = f"join_fl_final_reaches_{identifier}"
+            self.output_nodes_layer = output_nodes_layer or f"join_fl_final_reaches_nodes_joinedAttr__{identifier}"
+            self.output_flowlines_layer = output_flowlines_layer or f"join_fl_final_reaches_joinedAttr_{identifier}"
+        else:
+            self.nodes_layer = "join_fl_final_reaches_nodes"
+            self.target_fl_layer = "join_fl_final_reaches"
+            self.output_nodes_layer = output_nodes_layer or "join_fl_final_reaches_nodes_joinedAttr"
+            self.output_flowlines_layer = output_flowlines_layer or "join_fl_final_reaches_joinedAttr"
+
+        # Run the code
+        self.run()
+
+    def run(self) -> gpd.GeoDataFrame:
+        nodes, join_fl, target_fl = self.load_inputs()
+        join_fl = self.align_crs(join_fl, nodes)
+        join_fl = self.add_reach_length_m(join_fl)
+
+        joined_nodes = self.sjoin_nearest(nodes, join_fl)
+        joined_nodes = self.strip_right_geom(joined_nodes)
+
+        node_attrs = self.prep_node_attrs(joined_nodes)
+        if self.dedupe_by_common_id and self.common_id in node_attrs.columns:
+            node_attrs = self.dedupe_node_attrs(node_attrs, self.common_id)
+
+        flowlines_with_attrs = self.merge_back(target_fl, node_attrs, self.common_id)
+        self.write_outputs(joined_nodes, flowlines_with_attrs)
+        return flowlines_with_attrs
+
+    def load_inputs(self) -> Tuple[gpd.GeoDataFrame, gpd.GeoDataFrame, gpd.GeoDataFrame]:
+        self.nodes = gpd.read_file(self.nodes_gpkg, layer=self.nodes_layer)
+        self.join_fl = gpd.read_file(self.join_fl_gpkg, layer=self.join_fl_layer)
+        self.target_fl = gpd.read_file(self.target_fl_gpkg, layer=self.target_fl_layer)
+
+        self.assert_crs_present(self.nodes, "nodes")
+        self.assert_crs_present(self.join_fl, "join flowlines")
+        self.assert_crs_present(self.target_fl, "target flowlines")
+        return self.guess_utm_epsg(self.nodes), self.join_fl, self.target_fl
+
+    def align_crs(self, gdf: gpd.GeoDataFrame, reference: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+        return gdf.to_crs(reference.crs) if gdf.crs != reference.crs else gdf
+
+    def add_reach_length_m(self, join_fl: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+        if join_fl.empty:
+            join_fl["reach_length_for_join"] = []
+            return join_fl
+        if self.is_geographic(join_fl):
+            utm_epsg = self.guess_utm_epsg(join_fl)
+            tmp = join_fl.to_crs(epsg=utm_epsg)
+            join_fl["reach_length_for_join"] = tmp.geometry.length
+        else:
+            join_fl["reach_length_for_join"] = join_fl.geometry.length
+        return join_fl
+
+    def sjoin_nearest(self, nodes: gpd.GeoDataFrame, join_fl: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+        return gpd.sjoin_nearest(nodes, join_fl, how="left", distance_col="dist_to_line")
+
+    def strip_right_geom(self, joined_nodes: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+        return joined_nodes.drop(columns="geometry_right", errors="ignore")
+
+    def prep_node_attrs(self, joined_nodes: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+        return joined_nodes.drop(columns=["geometry"], errors="ignore")
+
+    def dedupe_node_attrs(self, node_attrs: gpd.GeoDataFrame, key: str) -> gpd.GeoDataFrame:
+        if "dist_to_line" in node_attrs.columns:
+            node_attrs = node_attrs.sort_values(["dist_to_line"])
+        return node_attrs.drop_duplicates(subset=[key], keep="first")
+
+    def merge_back(
+        self, target_fl: gpd.GeoDataFrame, node_attrs: gpd.GeoDataFrame, key: str
+    ) -> gpd.GeoDataFrame:
+        return target_fl.merge(node_attrs, on=key, how="left")
+
+    def write_outputs(
+        self, joined_nodes: gpd.GeoDataFrame, flowlines_with_attrs: gpd.GeoDataFrame
+    ) -> None:
+        os.makedirs(os.path.dirname(self.output_gpkg), exist_ok=True)
+
+        joined_nodes.to_file(
+            filename=self.output_gpkg,
+            layer=self.output_nodes_layer,
+            driver="GPKG",
+        )
+
+        flowlines_with_attrs.to_file(
+            filename=self.output_gpkg,
+            layer=self.output_flowlines_layer,
+            driver="GPKG",
+        )
+
+        csv_dir = os.path.join(os.path.dirname(self.output_gpkg), "FinalReaches_JoinedCommonID_csv")
+        os.makedirs(csv_dir, exist_ok=True)
+        csv_path = os.path.join(csv_dir, f"{self.output_flowlines_layer}.csv")
+        flowlines_with_attrs.drop(columns="geometry", errors="ignore").to_csv(csv_path, index=False)
+
+        print(f"→ Wrote {len(joined_nodes)} nodes to {self.output_gpkg}/{self.output_nodes_layer}")
+        print(f"→ Wrote {len(flowlines_with_attrs)} flowlines to {self.output_gpkg}/{self.output_flowlines_layer}")
+        print(f"→ Wrote CSV of flowlines attributes to {csv_path}")
+
+    @staticmethod
+    def assert_crs_present(gdf: gpd.GeoDataFrame, name: str) -> None:
+        if gdf.crs is None:
+            raise ValueError(f"CRS is missing on {name}. Please set a valid CRS before running.")
+
+    @staticmethod
+    def is_geographic(gdf: gpd.GeoDataFrame) -> bool:
+        crs = gdf.crs
+        return bool(getattr(crs, "is_geographic", False))
+
+    @staticmethod
+    def guess_utm_epsg(gdf: gpd.GeoDataFrame) -> int:
+        minx, miny, maxx, maxy = gdf.total_bounds
+        midx, midy = (minx + maxx) / 2.0, (miny + maxy) / 2.0
+        zone = int((midx + 180) // 6) + 1
+        return (32600 if midy >= 0 else 32700) + zone
