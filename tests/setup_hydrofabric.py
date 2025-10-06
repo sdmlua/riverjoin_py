@@ -26,5 +26,8 @@ def test_clipping():
         target_fl=target_fl,
         join_fl_layer=join_fl_layer,
         target_fl_layer=target_fl_layer,
+        # boundary=boundary,  #If user have a specific boundary polygon to clip, provide the path here else it will use the bbox of the join flowlines
+        # boundary_layer=boundary_layer, #If the boundary file is in geopackage or file geodatabase, provide the layer name, None is for shapefile or other boundary format
+        # output_clip_layer=output_clip_layer,    #If user want to provide a specific layer name for the clipped geopackage, provide the name here else it will default to "ClippedFlowlines"
     )
     print("Clipping test completed successfully.")

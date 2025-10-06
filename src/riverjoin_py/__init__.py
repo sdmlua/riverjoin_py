@@ -32,5 +32,5 @@ __all__ = [
     "ReconstructDisconnectedSegments",
     "VizualizeOutputInteractively",
     "compare_linelength",
-    "NodeExtractor"
+    "NodeExtractor",
 ]

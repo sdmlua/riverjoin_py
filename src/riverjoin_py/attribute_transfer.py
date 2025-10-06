@@ -7,6 +7,7 @@ from shapely.ops import linemerge
 
 from .project_initialization import setup_project
 
+
 class NodeExtractor:
     """
     Generate evenly spaced (or fixed-count) nodes along target flowlines and write to GPKG.
@@ -42,11 +43,13 @@ class NodeExtractor:
         output_layer: Optional[str] = None,
         identifier: Optional[str] = None,
         spacing: Optional[float] = None,
-        node_number: Optional[int] = None,  
+        node_number: Optional[int] = None,
     ):
         self.project_paths = setup_project.only_paths()
         self.target_reach_gpkg = self.project_paths.output_final_reach_gpkg
-        self.output_final_reach_joined_gpkg = self.project_paths.output_final_reach_joined_gpkg
+        self.output_final_reach_joined_gpkg = (
+            self.project_paths.output_final_reach_joined_gpkg
+        )
         self.target_reach_unique_id_field = target_reach_unique_id_field
         self.spacing = spacing
         self.node_number = node_number
@@ -63,9 +66,9 @@ class NodeExtractor:
         self.orig_crs = None
         self.need_reproject_back = False
         self.validate_mode_types()
-        
+
         self.run()
-        
+
     def run(self) -> gpd.GeoDataFrame:
         """
         Execute the whole pipeline:
@@ -122,10 +125,9 @@ class NodeExtractor:
     # IO and projection helpers
     def load_and_prepare_lines(self) -> gpd.GeoDataFrame:
         """Read line layer, drop empty geometries, and merge multipart lines."""
-        lines = (
-            gpd.read_file(self.target_reach_gpkg, layer=self.target_reach_layer)
-              .dropna(subset=["geometry"])
-        )
+        lines = gpd.read_file(
+            self.target_reach_gpkg, layer=self.target_reach_layer
+        ).dropna(subset=["geometry"])
         self._orig_crs = lines.crs
 
         # Merge MultiLineString parts into a single LineString per feature
@@ -146,7 +148,9 @@ class NodeExtractor:
 
     def project_to_utm(self, lines: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
         """Project to UTM if original CRS is geographic to enable distance-based interpolation."""
-        if self._orig_crs is not None and getattr(self._orig_crs, "is_geographic", False):
+        if self._orig_crs is not None and getattr(
+            self._orig_crs, "is_geographic", False
+        ):
             epsg_utm = self.utm_epsg_for_bounds(lines.total_bounds)
             lines_proj = lines.to_crs(epsg=epsg_utm)
             self._need_reproject_back = True
@@ -173,7 +177,7 @@ class NodeExtractor:
             layer=self.output_layer,
             driver="GPKG",
         )
-        
+
     # Core generation
     def generate_points(self, lines_proj: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
         """Interpolate points along each feature using the chosen mode."""
@@ -190,7 +194,7 @@ class NodeExtractor:
             # Determine number of nodes for this feature
             if self.spacing is not None:
                 q = L / self.spacing
-                
+
                 # Ensure at least 3 nodes per feature even for short segments
                 n = int(np.floor(q)) + 1 if q >= 3 else 3
             else:
@@ -210,7 +214,8 @@ class NodeExtractor:
                 )
 
         return gpd.GeoDataFrame(records, crs=lines_proj.crs)
-    
+
+
 class JoinNearestFLAttributes:
     """
     Join nearest flowline attributes to the nodes, then back to target flowlines.
@@ -227,6 +232,7 @@ class JoinNearestFLAttributes:
          - enriched flowlines to output_gpkg/output_flowlines_layer
          - enriched flowlines (no geometry) as CSV alongside the GPKG
     """
+
     def __init__(
         self,
         common_id: str,
@@ -262,17 +268,27 @@ class JoinNearestFLAttributes:
 
         self.output_gpkg = self.project_paths.output_final_reach_joined_gpkg
         self.join_fl_layer = join_fl_layer if join_fl_layer else "ClippedFlowlines"
-        
+
         if identifier:
             self.nodes_layer = f"join_fl_final_reaches_nodes_{identifier}"
             self.target_fl_layer = f"join_fl_final_reaches_{identifier}"
-            self.output_nodes_layer = output_nodes_layer or f"join_fl_final_reaches_nodes_joinedAttr__{identifier}"
-            self.output_flowlines_layer = output_flowlines_layer or f"join_fl_final_reaches_joinedAttr_{identifier}"
+            self.output_nodes_layer = (
+                output_nodes_layer
+                or f"join_fl_final_reaches_nodes_joinedAttr__{identifier}"
+            )
+            self.output_flowlines_layer = (
+                output_flowlines_layer
+                or f"join_fl_final_reaches_joinedAttr_{identifier}"
+            )
         else:
             self.nodes_layer = "join_fl_final_reaches_nodes"
             self.target_fl_layer = "join_fl_final_reaches"
-            self.output_nodes_layer = output_nodes_layer or "join_fl_final_reaches_nodes_joinedAttr"
-            self.output_flowlines_layer = output_flowlines_layer or "join_fl_final_reaches_joinedAttr"
+            self.output_nodes_layer = (
+                output_nodes_layer or "join_fl_final_reaches_nodes_joinedAttr"
+            )
+            self.output_flowlines_layer = (
+                output_flowlines_layer or "join_fl_final_reaches_joinedAttr"
+            )
 
         # Run the code
         self.run()
@@ -293,7 +309,9 @@ class JoinNearestFLAttributes:
         self.write_outputs(joined_nodes, flowlines_with_attrs)
         return flowlines_with_attrs
 
-    def load_inputs(self) -> Tuple[gpd.GeoDataFrame, gpd.GeoDataFrame, gpd.GeoDataFrame]:
+    def load_inputs(
+        self,
+    ) -> Tuple[gpd.GeoDataFrame, gpd.GeoDataFrame, gpd.GeoDataFrame]:
         self.nodes = gpd.read_file(self.nodes_gpkg, layer=self.nodes_layer)
         self.join_fl = gpd.read_file(self.join_fl_gpkg, layer=self.join_fl_layer)
         self.target_fl = gpd.read_file(self.target_fl_gpkg, layer=self.target_fl_layer)
@@ -303,7 +321,9 @@ class JoinNearestFLAttributes:
         self.assert_crs_present(self.target_fl, "target flowlines")
         return self.guess_utm_epsg(self.nodes), self.join_fl, self.target_fl
 
-    def align_crs(self, gdf: gpd.GeoDataFrame, reference: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    def align_crs(
+        self, gdf: gpd.GeoDataFrame, reference: gpd.GeoDataFrame
+    ) -> gpd.GeoDataFrame:
         return gdf.to_crs(reference.crs) if gdf.crs != reference.crs else gdf
 
     def add_reach_length_m(self, join_fl: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
@@ -318,8 +338,12 @@ class JoinNearestFLAttributes:
             join_fl["reach_length_for_join"] = join_fl.geometry.length
         return join_fl
 
-    def sjoin_nearest(self, nodes: gpd.GeoDataFrame, join_fl: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
-        return gpd.sjoin_nearest(nodes, join_fl, how="left", distance_col="dist_to_line")
+    def sjoin_nearest(
+        self, nodes: gpd.GeoDataFrame, join_fl: gpd.GeoDataFrame
+    ) -> gpd.GeoDataFrame:
+        return gpd.sjoin_nearest(
+            nodes, join_fl, how="left", distance_col="dist_to_line"
+        )
 
     def strip_right_geom(self, joined_nodes: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
         return joined_nodes.drop(columns="geometry_right", errors="ignore")
@@ -327,7 +351,9 @@ class JoinNearestFLAttributes:
     def prep_node_attrs(self, joined_nodes: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
         return joined_nodes.drop(columns=["geometry"], errors="ignore")
 
-    def dedupe_node_attrs(self, node_attrs: gpd.GeoDataFrame, key: str) -> gpd.GeoDataFrame:
+    def dedupe_node_attrs(
+        self, node_attrs: gpd.GeoDataFrame, key: str
+    ) -> gpd.GeoDataFrame:
         if "dist_to_line" in node_attrs.columns:
             node_attrs = node_attrs.sort_values(["dist_to_line"])
         return node_attrs.drop_duplicates(subset=[key], keep="first")
@@ -354,19 +380,29 @@ class JoinNearestFLAttributes:
             driver="GPKG",
         )
 
-        csv_dir = os.path.join(os.path.dirname(self.output_gpkg), "FinalReaches_JoinedCommonID_csv")
+        csv_dir = os.path.join(
+            os.path.dirname(self.output_gpkg), "FinalReaches_JoinedCommonID_csv"
+        )
         os.makedirs(csv_dir, exist_ok=True)
         csv_path = os.path.join(csv_dir, f"{self.output_flowlines_layer}.csv")
-        flowlines_with_attrs.drop(columns="geometry", errors="ignore").to_csv(csv_path, index=False)
+        flowlines_with_attrs.drop(columns="geometry", errors="ignore").to_csv(
+            csv_path, index=False
+        )
 
-        print(f"→ Wrote {len(joined_nodes)} nodes to {self.output_gpkg}/{self.output_nodes_layer}")
-        print(f"→ Wrote {len(flowlines_with_attrs)} flowlines to {self.output_gpkg}/{self.output_flowlines_layer}")
+        print(
+            f"→ Wrote {len(joined_nodes)} nodes to {self.output_gpkg}/{self.output_nodes_layer}"
+        )
+        print(
+            f"→ Wrote {len(flowlines_with_attrs)} flowlines to {self.output_gpkg}/{self.output_flowlines_layer}"
+        )
         print(f"→ Wrote CSV of flowlines attributes to {csv_path}")
 
     @staticmethod
     def assert_crs_present(gdf: gpd.GeoDataFrame, name: str) -> None:
         if gdf.crs is None:
-            raise ValueError(f"CRS is missing on {name}. Please set a valid CRS before running.")
+            raise ValueError(
+                f"CRS is missing on {name}. Please set a valid CRS before running."
+            )
 
     @staticmethod
     def is_geographic(gdf: gpd.GeoDataFrame) -> bool:

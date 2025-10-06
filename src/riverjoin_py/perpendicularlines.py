@@ -9,7 +9,7 @@ from typing import Optional
 from .project_initialization import setup_project
 
 
-# To calculate the upstreamflowlines along with the extracted flowlines, we need to create nodes at regular intervals for perpendicular flowlines.
+# To calculate the upstreamflowlines along with the extracted flowlines, we need to create nodes at regular intervals for Extraction.
 class create_nodes:
     """
     Extracts spaced nodes along flowlines at specified intervals.
@@ -26,8 +26,8 @@ class create_nodes:
     def __init__(
         self,
         target_reach_unique_id_field: str,
-        output_reach_layer: Optional[str] = None,
-        output_layer: Optional[str] = None,
+        output_clip_layer: Optional[str] = None,
+        node_output_layer: Optional[str] = None,
         identifer: Optional[str] = None,
         spacing: float = 200,  # in meters
     ):
@@ -43,11 +43,11 @@ class create_nodes:
             self.project_paths.output_reach_point_perp_gpkg
         )
 
-        self.output_reach_layer = output_reach_layer or "ClippedFlowlines"
+        self.output_reach_layer = output_clip_layer or "ClippedFlowlines"
 
         # Output layer name
-        if output_layer:
-            self.output_layer = output_layer
+        if node_output_layer:
+            self.output_layer = node_output_layer
         else:
             spacing_tag = self.float_to_tag(spacing)
             suffix = f"_{self.identifier}" if self.identifier else ""
@@ -146,13 +146,13 @@ class generate_perpendicular_lines:
         spacing: float = 200,  # in meters
         perp_line_length: float = 600,  # in meters
         identifier: Optional[str] = None,
-        nodes_layer: Optional[str] = None,
+        node_output_layer: Optional[str] = None,
     ):
         self.identifier = identifier
 
         # nodes layer name
-        if nodes_layer:
-            self.nodes_layer = nodes_layer
+        if node_output_layer:
+            self.nodes_layer = node_output_layer
         else:
             spacing_tag = self.float_to_tag(spacing)
             suffix = f"_{self.identifier}" if self.identifier else ""

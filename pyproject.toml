@@ -12,6 +12,7 @@ dependencies = [
   "geopandas",
   "pathlib",
   "fiona",
+  "folium",
 ]
 
 [project.urls]

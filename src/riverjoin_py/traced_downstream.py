@@ -9,7 +9,7 @@ from .project_initialization import setup_project
 
 class traced_downstream:
     """
-    1) Reads the initially extracted network (extract_gdf) and the full join flowline network (join_fl).
+    1) Reads the initially extracted network and the full join flowline network (join_fl).
     2) Finds NextDownIDs (unique_id_nextDown) that do not appear as HydroIDs in the extracted set.
     3) Traces upstream from each “disconnected end,” adding any missing reaches until hitting a node that is already in the extracted set or a dead-end.
     4) Exports those “missing_reaches” to output_reach_gpkg/missing_reaches_{identifier}.
