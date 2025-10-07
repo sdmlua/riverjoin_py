@@ -18,6 +18,10 @@ from riverjoin_py.interactive_map import VizualizeOutputInteractively
 from riverjoin_py.compare_linelength import compare_linelength
 from riverjoin_py.attribute_transfer import NodeExtractor
 
+
+#utilities
+from riverjoin_py.utilis import FlowlineFieldViewer
+
 __all__ = [
     "setup_project",
     "clip_flowlines",
@@ -33,4 +37,5 @@ __all__ = [
     "VizualizeOutputInteractively",
     "compare_linelength",
     "NodeExtractor",
+    "FlowlineFieldViewer"
 ]

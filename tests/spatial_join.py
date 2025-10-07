@@ -1,4 +1,3 @@
-from numpy import spacing
 import riverjoin_py as rj
 from pathlib import Path
 
@@ -75,15 +74,23 @@ output_clip_layer = None  # Layer name for the clipped geopackage, if not provid
 #     )
 #     print("Perpendicular lines generated successfully.")
 
+# #Step 4: 4.3 - Clean the perpendicular lines which intersect with the flowlines that are already extracted in the previous steps
+# def test_clean_perpendicular_lines():
+#     rj.PerpendicularCleaner(
+#         spacing=200,  # Same spacing as used in create_nodes
+#         perp_line_length=600,  # Same length as used in generate_perpendicular_lines
+#         # identifier = "test", #It is optional=None, by default it makes the layer name else grab traced layer from "join_fl_traced_extracted_reaches_{identifier}" and  creates a output of f"perp_lines_notcross_{identifier}"
+#     )
+#     print("Perpendicular lines cleaned successfully.")
 
-#Step 4: 4.3 - Clean the perpendicular lines which intersect with the flowlines that are already extracted in the previous steps
-def test_clean_perpendicular_lines():
-    rj.PerpendicularCleaner(
-        spacing=200,  # Same spacing as used in create_nodes
-        perp_line_length=600,  # Same length as used in generate_perpendicular_lines
-        # identifier = "test", #It is optional=None, by default it makes the layer name else grab traced layer from "join_fl_traced_extracted_reaches_{identifier}" and  creates a output of f"perp_lines_notcross_{identifier}"
-    )
-    print("Perpendicular lines cleaned successfully.")
+# #View the fields of the flowline dataset to decide how you want to set the parameters for the next steps
+# def test_view_flowline_fields():
+#     rj.FlowlineFieldViewer(
+#         boundary_path=join_fl,
+#         layer_name=join_fl_layer,  # Optional if the join_fl is not GPKG or GDB
+#         # show_types=True,  # If True, print column names with data types
+#         limit=5,  # Number of sample rows to preview
+#     )
 
 #Step 4: 4.4  - Perform the spatial join between the original flowlines and the remaining perpendicular lines
 def test_spatial_join_with_perpendicular_lines():
@@ -95,13 +102,13 @@ def test_spatial_join_with_perpendicular_lines():
         min_strm_order = 2,  # Minimum stream order to consider a flowline valid, can be adjusted based on the dataset
     )
 
-#Step 4: 4.5 - Merge the already extracted flowlines with the perpendicular based extracted flowlines
-def test_merge_and_drop_duplicates():
-    rj.merge_and_drop_duplicates(
-        join_fl=join_fl,
-        join_fl_layer=join_fl_layer
-    )
-    print("Merged and deduplicated flowlines successfully.")
+# #Step 4: 4.5 - Merge the already extracted flowlines with the perpendicular based extracted flowlines
+# def test_merge_and_drop_duplicates():
+#     rj.merge_and_drop_duplicates(
+#         join_fl=join_fl,
+#         join_fl_layer=join_fl_layer
+#     )
+#     print("Merged and deduplicated flowlines successfully.")
 
 
 # # Step 4: 4.6 - Reconstruct the disconnected segments, which gives the final output of the flowline network

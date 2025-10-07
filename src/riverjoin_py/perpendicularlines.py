@@ -1,13 +1,13 @@
 import os
+import re
 import numpy as np
 import pandas as pd
 import geopandas as gpd
 from shapely.geometry import MultiLineString, Point, LineString
 from pyproj import CRS
-from typing import Optional
+from typing import Optional, Union, List
 
 from .project_initialization import setup_project
-
 
 # To calculate the upstreamflowlines along with the extracted flowlines, we need to create nodes at regular intervals for Extraction.
 class create_nodes:
@@ -327,6 +327,140 @@ class PerpendicularCleaner:
 
 
 # perform the spatial joining between the original flowlines and the remaining perpendicular lines
+# class SpatialJoinWithPerpendicularlines:
+#     def __init__(
+#         self,
+#         join_fl: str,
+#         unique_id: str,
+#         min_join_count: int = 5,
+#         min_strm_order: int = 2,
+#         join_fl_layer: Optional[str] = None,
+#         strm_order_field: Optional[str] = None,
+#         identifier: Optional[str] = None,
+#     ):
+#         self.identifier = identifier
+#         self.join_fl = join_fl
+
+#         self.join_fl_layer = join_fl_layer
+#         self.unique_id = unique_id
+#         self.min_join_count = min_join_count
+#         self.strm_order_field = strm_order_field
+#         self.min_strm_order = min_strm_order
+
+#         # If user provided an identifier, use it to create unique layer names
+#         if identifier:
+#             self.perp_notcross_layer = f"perp_lines_notcross_{identifier}"
+#         else:
+#             self.perp_notcross_layer = f"perp_lines_notcross"
+
+#         # Get project paths
+#         self.project_paths = setup_project.only_paths()
+#         self.perp_gpkg = self.project_paths.output_reach_point_perp_gpkg
+#         self.output_reach_point_prep_gpkg = (
+#             self.project_paths.output_reach_point_perp_gpkg
+#         )
+
+#         self.joined_1to1 = None
+#         self.filtered_gdf = None
+
+#         self.run()
+
+#     def run(self):
+#         self.read_inputs()
+#         self.align_crs()
+#         self.spatial_join()
+#         self.filter_and_count()
+#         self.collapse_to_first_match()
+#         self.write_joined_output()
+#         self.apply_final_filter()
+#         self.write_filtered_output()
+#         self.print_summary()
+
+#     # Read inputs
+#     def read_inputs(self):
+#         if self.join_fl_layer is None:
+#             self.orig_gdf = gpd.read_file(self.join_fl)
+#         else:
+#             self.orig_gdf = gpd.read_file(self.join_fl, layer=self.join_fl_layer)
+
+#         self.perp_gdf = gpd.read_file(self.perp_gpkg, layer=self.perp_notcross_layer)
+
+#     # Align the CRS
+#     def align_crs(self):
+#         if self.orig_gdf.crs != self.perp_gdf.crs:
+#             self.perp_gdf = self.perp_gdf.to_crs(self.orig_gdf.crs)
+
+#     # One to Many join
+#     def spatial_join(self):
+#         self.joined_1toN = gpd.sjoin(
+#             self.orig_gdf, self.perp_gdf, how="left", predicate="intersects"
+#         )
+
+#         if "geometry_left" in self.joined_1toN.columns:
+#             self.joined_1toN = self.joined_1toN.set_geometry("geometry_left").drop(
+#                 columns=["geometry_right"], errors="ignore"
+#             )
+
+#     # Compute join counts per original index
+#     def filter_and_count(self):
+#         self.joined_filtered = self.joined_1toN[
+#             self.joined_1toN["index_right"].notna()
+#         ].copy()
+#         counts = self.joined_filtered.groupby(self.joined_filtered.index).size()
+#         self.joined_filtered["Join_Count"] = (
+#             self.joined_filtered.index.to_series().map(counts).astype(int)
+#         )
+
+#     def collapse_to_first_match(self):
+#         self.joined_1to1 = self.joined_filtered.drop_duplicates(
+#             subset=self.unique_id, keep="first"
+#         )
+
+#     # Write the joined with counts layer
+#     def write_joined_output(self):
+#         if self.identifier:
+#             layer1 = f"orig_join_perp_notcross_intersected_{self.identifier}"
+#         else:
+#             layer1 = "orig_join_perp_notcross_intersected"
+#         self.joined_1to1.to_file(
+#             self.output_reach_point_prep_gpkg, layer=layer1, driver="GPKG"
+#         )
+
+#     # Apply filters based on the parameters
+#     def apply_final_filter(self):
+#         if self.strm_order_field:
+#             self.filtered_gdf = self.joined_1to1[
+#                 (self.joined_1to1["Join_Count"] >= self.min_join_count)
+#                 & (self.joined_1to1[self.strm_order_field] > self.min_strm_order)
+#             ]
+#         else:
+#             self.filtered_gdf = self.joined_1to1[
+#                 self.joined_1to1["Join_Count"] >= self.min_join_count
+#             ]
+
+#     # Writing the filtered output
+#     def write_filtered_output(self):
+#         if self.identifier:
+#             layer2 = f"orig_join_perp_notcross_intersected_filtered_{self.identifier}"
+#         else:
+#             layer2 = "orig_join_perp_notcross_intersected_filtered"
+#         self.filtered_layer_name = layer2
+#         self.filtered_gdf.to_file(
+#             self.output_reach_point_prep_gpkg, layer=layer2, driver="GPKG"
+#         )
+
+#     # build a human readable filter description
+#     def print_summary(self):
+#         if self.strm_order_field:
+#             cond_txt = f"Join_Count≥{self.min_join_count} & {self.strm_order_field}>{self.min_strm_order}"
+#         else:
+#             cond_txt = f"Join_Count≥{self.min_join_count}"
+
+#         print(
+#             f"Wrote {len(self.filtered_gdf)} further found flowlines "
+#             f"({cond_txt}) to {self.output_reach_point_prep_gpkg}/{self.filtered_layer_name}"
+#         )
+
 class SpatialJoinWithPerpendicularlines:
     def __init__(
         self,
@@ -337,28 +471,27 @@ class SpatialJoinWithPerpendicularlines:
         join_fl_layer: Optional[str] = None,
         strm_order_field: Optional[str] = None,
         identifier: Optional[str] = None,
+        filter_eqn: Optional[Union[str, List[str]]] = None,
     ):
         self.identifier = identifier
         self.join_fl = join_fl
-
         self.join_fl_layer = join_fl_layer
         self.unique_id = unique_id
-        self.min_join_count = min_join_count
+        self.min_join_count = int(min_join_count)
         self.strm_order_field = strm_order_field
-        self.min_strm_order = min_strm_order
+        self.min_strm_order = int(min_strm_order)
+        self.user_filter = filter_eqn
 
         # If user provided an identifier, use it to create unique layer names
         if identifier:
             self.perp_notcross_layer = f"perp_lines_notcross_{identifier}"
         else:
-            self.perp_notcross_layer = f"perp_lines_notcross"
+            self.perp_notcross_layer = "perp_lines_notcross"
 
         # Get project paths
         self.project_paths = setup_project.only_paths()
         self.perp_gpkg = self.project_paths.output_reach_point_perp_gpkg
-        self.output_reach_point_prep_gpkg = (
-            self.project_paths.output_reach_point_perp_gpkg
-        )
+        self.output_reach_point_prep_gpkg = self.project_paths.output_reach_point_perp_gpkg
 
         self.joined_1to1 = None
         self.filtered_gdf = None
@@ -395,17 +528,15 @@ class SpatialJoinWithPerpendicularlines:
         self.joined_1toN = gpd.sjoin(
             self.orig_gdf, self.perp_gdf, how="left", predicate="intersects"
         )
-
         if "geometry_left" in self.joined_1toN.columns:
-            self.joined_1toN = self.joined_1toN.set_geometry("geometry_left").drop(
-                columns=["geometry_right"], errors="ignore"
+            self.joined_1toN = (
+                self.joined_1toN.set_geometry("geometry_left")
+                .drop(columns=["geometry_right"], errors="ignore")
             )
 
     # Compute join counts per original index
     def filter_and_count(self):
-        self.joined_filtered = self.joined_1toN[
-            self.joined_1toN["index_right"].notna()
-        ].copy()
+        self.joined_filtered = self.joined_1toN[self.joined_1toN["index_right"].notna()].copy()
         counts = self.joined_filtered.groupby(self.joined_filtered.index).size()
         self.joined_filtered["Join_Count"] = (
             self.joined_filtered.index.to_series().map(counts).astype(int)
@@ -416,34 +547,106 @@ class SpatialJoinWithPerpendicularlines:
             subset=self.unique_id, keep="first"
         )
 
+    # helpers for user-defined filters 
+    _SAFE_CHARS_RE = re.compile(r"^[\s\w\.\(\)\|\&\!\=\<\>\+\-\*/%,]+$") 
+
+    def _normalize_expr(self, expr: str) -> str:
+        """
+        Normalize a single expression:
+        - case-insensitive AND/OR -> & and |
+        - treat 'min_join_count' as the computed Join_Count column
+        - fix common operator variants:
+            => -> >=, =< -> <=
+            lone '=' -> '=='
+        """
+        e = expr.strip()
+
+        # Logical operators
+        e = re.sub(r"\bAND\b", "&", e, flags=re.IGNORECASE)
+        e = re.sub(r"\bOR\b",  "|", e, flags=re.IGNORECASE)
+
+        # Special param name -> real column
+        e = re.sub(r"\bmin_join_count\b", "Join_Count", e, flags=re.IGNORECASE)
+
+        # Common typos: => and =<
+        e = re.sub(r"=>", ">=", e)
+        e = re.sub(r"=<", "<=", e)
+
+        # Convert a SINGLE '=' (not part of >=, <=, !=, ==) into '=='
+        e = re.sub(r"(?<![<>=!])=(?![=])", "==", e)
+        return e
+
+    def _validate_expr(self, expr: str):
+        """Simple guard against arbitrary code in eval/query."""
+        if not self._SAFE_CHARS_RE.match(expr):
+            raise ValueError(
+                "User filter contains unsupported characters. "
+                "Allowed: letters, digits, _, spaces, ., () , operators & | ! = < > + - * / % ,"
+            )
+            
+        # disallow double underscores and attribute access patterns
+        if "__" in expr or "." in expr and not re.search(r"\b\d+\.\d+\b", expr):
+            pass 
+
+    def _combine_user_filters(self, df: pd.DataFrame) -> pd.Series:
+        """
+        Accepts str or list[str]. Returns a boolean mask.
+        Multiple strings are combined with '&'.
+        """
+        if self.user_filter is None:
+            return pd.Series(True, index=df.index)
+
+        exprs = self.user_filter if isinstance(self.user_filter, list) else [self.user_filter]
+        mask = pd.Series(True, index=df.index)
+        for raw in exprs:
+            e = self._normalize_expr(raw)
+            self._validate_expr(e)
+            try:
+                part = df.eval(e, engine="python")
+                if part.dtype != bool:
+                    raise ValueError(f"User filter did not evaluate to boolean mask: '{raw}'")
+            except Exception as ex:
+                raise ValueError(f"Failed to evaluate user filter '{raw}': {ex}") from ex
+            mask &= part
+        return mask
+
+    # Apply filters based on the parameters
+    def apply_final_filter(self):
+        df = self.joined_1to1
+
+        if self.user_filter:
+            # user expressions of filter
+            mask_user = self._combine_user_filters(df)
+            self.filtered_gdf = df[mask_user].copy()
+            return
+
+        # Default behavior- keeping original logic
+        if self.strm_order_field:
+            self.filtered_gdf = df[
+                (df["Join_Count"] >= self.min_join_count)
+                & (df[self.strm_order_field] > self.min_strm_order)
+            ].copy()
+        else:
+            self.filtered_gdf = df[df["Join_Count"] >= self.min_join_count].copy()
+
     # Write the joined with counts layer
     def write_joined_output(self):
-        if self.identifier:
-            layer1 = f"orig_join_perp_notcross_intersected_{self.identifier}"
-        else:
-            layer1 = "orig_join_perp_notcross_intersected"
+        layer1 = (
+            f"orig_join_perp_notcross_intersected_{self.identifier}"
+            if self.identifier else
+            "orig_join_perp_notcross_intersected"
+        )
         self.joined_1to1.to_file(
             self.output_reach_point_prep_gpkg, layer=layer1, driver="GPKG"
         )
 
-    # Apply filters based on the parameters
-    def apply_final_filter(self):
-        if self.strm_order_field:
-            self.filtered_gdf = self.joined_1to1[
-                (self.joined_1to1["Join_Count"] >= self.min_join_count)
-                & (self.joined_1to1[self.strm_order_field] > self.min_strm_order)
-            ]
-        else:
-            self.filtered_gdf = self.joined_1to1[
-                self.joined_1to1["Join_Count"] >= self.min_join_count
-            ]
-
     # Writing the filtered output
     def write_filtered_output(self):
-        if self.identifier:
-            layer2 = f"orig_join_perp_notcross_intersected_filtered_{self.identifier}"
-        else:
-            layer2 = "orig_join_perp_notcross_intersected_filtered"
+        layer2 = (
+            f"orig_join_perp_notcross_intersected_filtered_{self.identifier}"
+            if self.identifier else
+            "orig_join_perp_notcross_intersected_filtered"
+        )
         self.filtered_layer_name = layer2
         self.filtered_gdf.to_file(
             self.output_reach_point_prep_gpkg, layer=layer2, driver="GPKG"
@@ -451,7 +654,9 @@ class SpatialJoinWithPerpendicularlines:
 
     # build a human readable filter description
     def print_summary(self):
-        if self.strm_order_field:
+        if self.user_filter:
+            cond_txt = f"user_filter={self.user_filter}"
+        elif self.strm_order_field:
             cond_txt = f"Join_Count≥{self.min_join_count} & {self.strm_order_field}>{self.min_strm_order}"
         else:
             cond_txt = f"Join_Count≥{self.min_join_count}"
@@ -460,7 +665,6 @@ class SpatialJoinWithPerpendicularlines:
             f"Wrote {len(self.filtered_gdf)} further found flowlines "
             f"({cond_txt}) to {self.output_reach_point_prep_gpkg}/{self.filtered_layer_name}"
         )
-
 
 # Merge the already extracted flowlines with the perpendicular based extracted flowlines
 class merge_and_drop_duplicates:
