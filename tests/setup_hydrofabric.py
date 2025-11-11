@@ -3,10 +3,10 @@ from pathlib import Path
 
 # Defining the flowlines path for the testing
 join_fl = Path(
-    "/Users/supath/Downloads/MSResearch/RiverJoin/testdata/streams_715.gpkg"
+    "/Users/Supath/Downloads/SDML/RiverJoin/testdata/streams_715.gpkg"
 )  # Path to join flowlines
 target_fl = Path(
-    "/Users/supath/Downloads/MSResearch/RiverJoin/testdata/SWORDv16_flowlines.gpkg"
+    "/Users/Supath/Downloads/SDML/RiverJoin/testdata/SWORDv16_flowlines.gpkg"
 )  # Path to target flowlines
 join_fl_layer = "streams_715"  # Layer name of the join_fl (if GPKG or GDB)
 target_fl_layer = (

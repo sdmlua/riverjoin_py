@@ -325,8 +325,8 @@ class PerpendicularCleaner:
         )
         return self.output_layer
 
-
-# perform the spatial joining between the original flowlines and the remaining perpendicular lines
+# [Original Code]--> more flexible filtering with user-defined expressions is written below
+# Perform the spatial joining between the original flowlines and the remaining perpendicular lines
 # class SpatialJoinWithPerpendicularlines:
 #     def __init__(
 #         self,
@@ -461,6 +461,40 @@ class PerpendicularCleaner:
 #             f"({cond_txt}) to {self.output_reach_point_prep_gpkg}/{self.filtered_layer_name}"
 #         )
 
+"""
+User can have their own expression based on the requirement and the fields available in their flowline dataset.
+Note: All the executions are based on precedence rules of python pandas eval/query method.
+For example, 
+
+Minimum join count only
+"Join_Count >= 5"
+
+Using the alias --> auto-mapped:
+"min_join_count >= 5" will becomes "Join_Count >= 5"
+
+Combine conditions
+"(Join_Count >= 6) & (stream_order > 2)"/ "(Join_Count >= 6) AND (stream_order > 2)"
+"(Join_Count >= 6) | (stream_order > 2)"/ "(Join_Count >= 6) OR (stream_order > 2)"
+
+OR logic
+"(Join_Count >= 8) OR (stream_order >= 4)" ⟶ normalized to ... | ...
+
+Arithmetic on columns
+"(width_m / area_km2) < 0.5 & Join_Count >= 5"
+
+User can send any numbers of expressions as a list, which will be combined with AND logic 
+filter_eqn =
+            [
+                "Join_Count >= 5 OR stream_order > 2",      #expr1
+                "slope < 0.001",                #expr2
+                "width_m < 300"                 #expr3
+            ]
+    This will be executed as mask = expr1 & expr2 & expr3
+
+Or without list, User can also send like this:
+Join_Count >= 5 OR stream_order > 2 AND slope < 0.001
+"""
+
 class SpatialJoinWithPerpendicularlines:
     def __init__(
         self,
@@ -554,7 +588,7 @@ class SpatialJoinWithPerpendicularlines:
         """
         Normalize a single expression:
         - case-insensitive AND/OR -> & and |
-        - treat 'min_join_count' as the computed Join_Count column
+        - treating 'min_join_count' as the computed Join_Count column
         - fix common operator variants:
             => -> >=, =< -> <=
             lone '=' -> '=='

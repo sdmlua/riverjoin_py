@@ -12,7 +12,7 @@ class NodeExtractor:
     """
     Generate evenly spaced (or fixed-count) nodes along target flowlines and write to GPKG.
     Two mutually-exclusive modes:
-    - spacing: place nodes every <spacing> units along each feature (min 3 nodes/feature)
+    - spacing: place nodes every <spacing> meters along each feature 
     - node_number: place exactly <node_number> nodes per feature (>=3)
 
     If the input CRS is geographic (lat/lon), features are automatically reprojected to
