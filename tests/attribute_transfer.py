@@ -15,3 +15,6 @@ def test_nodeextractor():
     )
     print("Node extraction test completed successfully.")
 
+# Get the attribute of the nearest flowline using nodes
+def test_join_nearest_flowline():
+    

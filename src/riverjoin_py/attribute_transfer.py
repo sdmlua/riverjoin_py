@@ -7,10 +7,13 @@ from shapely.ops import linemerge
 
 from .project_initialization import setup_project
 
+"""
+FYI- Here target_network word is refer to which flowlines attribute is going to be transferred
+to another flowline, and join_network is which flowline attribute is going to be added
+"""
 #Generate nodes along flowlines
 class NodeExtractor:
     """
-    (FYI- Here target_network word is refer to which flowlines attribute is going to be transferred to another flowline, and join_network is which flowline attribute is going to be added)
     Generate evenly spaced (or fixed-count) nodes along target flowlines and write to GPKG.
     Two mutually-exclusive modes:
     - spacing: place nodes every <spacing> meters along each feature 
@@ -225,7 +228,7 @@ class NodeExtractor:
 
         return gpd.GeoDataFrame(records, crs=lines_proj.crs)
 
-
+#Get the information about the nearest attributes from the flowline to the nodes and then back to target flowline
 class JoinNearestFlowLineAttributes:
     """
     Join nearest flowline attributes to the nodes, then back to target_network.
