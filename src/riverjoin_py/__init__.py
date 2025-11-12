@@ -16,7 +16,7 @@ from riverjoin_py.perpendicularlines import (
 )
 from riverjoin_py.interactive_map import VizualizeOutputInteractively
 from riverjoin_py.compare_linelength import compare_linelength
-from riverjoin_py.attribute_transfer import NodeExtractor
+from riverjoin_py.attribute_transfer import NodeExtractor, JoinNearestFlowLineAttributes, AggregateJoinedFlowlines
 
 
 #utilities
@@ -37,5 +37,7 @@ __all__ = [
     "VizualizeOutputInteractively",
     "compare_linelength",
     "NodeExtractor",
+    "JoinNearestFlowLineAttributes",
+    "AggregateJoinedFlowlines",
     "FlowlineFieldViewer"
 ]
