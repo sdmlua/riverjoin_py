@@ -10,6 +10,8 @@ from .project_initialization import setup_project
 """
 FYI- Here target_network word is refer to which flowlines where attribute is coming from
 another flowline, and join_network is which flowline attribute is going to be transferred
+FYI- Here target_network word is refer to which flowlines where attribute is coming from
+another flowline, and join_network is which flowline attribute is going to be transferred
 """
 
 
@@ -180,6 +182,7 @@ class NodeExtractor:
     # Write generated points to the specified GeoPackage/layer.
     def write_output(self, pts: gpd.GeoDataFrame) -> None:
         # Ensure output folder exists
+        # Ensure output folder exists
         out_dir = os.path.dirname(self.output_final_reach_joined_gpkg)
         if out_dir:
             os.makedirs(out_dir, exist_ok=True)
@@ -244,7 +247,6 @@ class JoinNearestFlowLineAttributes:
          - enriched flowlines to output_gpkg/output_flowlines_layer
          - enriched flowlines (no geometry) as CSV alongside the GPKG
     """
-
     def __init__(
         self,
         target_network_unique_id_field: str,
@@ -275,10 +277,13 @@ class JoinNearestFlowLineAttributes:
             Run the pipeline immediately on construction.
         """
         self.common_id = target_network_unique_id_field
+        self.common_id = target_network_unique_id_field
         self.dedupe_by_common_id = dedupe_by_common_id
         self.project_paths = setup_project.only_paths()
         self.nodes_gpkg = self.project_paths.output_final_reach_joined_gpkg
 
+        if join_network_gpkg:
+            self.join_network_gpkg = join_network_gpkg
         if join_network_gpkg:
             self.join_network_gpkg = join_network_gpkg
         else:
@@ -303,6 +308,7 @@ class JoinNearestFlowLineAttributes:
 
             self.output_nodes_layer = (
                 output_nodes_layer
+                or f"join_fl_final_reaches_nodes_joinedAttr_{identifier}"
                 or f"join_fl_final_reaches_nodes_joinedAttr_{identifier}"
             )
             self.output_flowlines_layer = (
@@ -357,6 +363,7 @@ class JoinNearestFlowLineAttributes:
         self.assert_crs_present(self.nodes, "nodes")
         self.assert_crs_present(self.join_network, "join flowlines")
         self.assert_crs_present(self.target_network, "target flowlines")
+        return self.nodes, self.join_network, self.target_network
         return self.nodes, self.join_network, self.target_network
 
     def align_crs(
@@ -429,8 +436,10 @@ class JoinNearestFlowLineAttributes:
 
         print(
             f"Wrote {len(joined_nodes)} nodes to {self.output_gpkg}/{self.output_nodes_layer}"
+            f"Wrote {len(joined_nodes)} nodes to {self.output_gpkg}/{self.output_nodes_layer}"
         )
         print(
+            f"Wrote {len(flowlines_with_attrs)} flowlines to {self.output_gpkg}/{self.output_flowlines_layer}"
             f"Wrote {len(flowlines_with_attrs)} flowlines to {self.output_gpkg}/{self.output_flowlines_layer}"
         )
         print(f"→ Wrote CSV of flowlines attributes to {csv_path}")
