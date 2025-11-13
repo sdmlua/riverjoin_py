@@ -3,6 +3,7 @@ from typing import Optional
 
 from .project_initialization import setup_project
 
+
 class check_situation:
     """
     Checks extraction situation for given flowline data.

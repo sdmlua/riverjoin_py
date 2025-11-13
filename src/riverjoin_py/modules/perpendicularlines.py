@@ -9,6 +9,7 @@ from typing import Optional, Union, List
 
 from .project_initialization import setup_project
 
+
 # To calculate the upstreamflowlines along with the extracted flowlines, we need to create nodes at regular intervals for Extraction.
 class create_nodes:
     """
@@ -28,13 +29,13 @@ class create_nodes:
         target_reach_unique_id_field: str,
         output_clip_layer: Optional[str] = None,
         node_output_layer: Optional[str] = None,
-        identifer: Optional[str] = None,
+        identifier: Optional[str] = None,
         spacing: float = 200,  # in meters
     ):
 
         self.target_reach_unique_id_field = target_reach_unique_id_field
         self.spacing = spacing
-        self.identifier = identifer
+        self.identifier = identifier
 
         # Get the necessary path internally to automate the process
         self.project_paths = setup_project.only_paths()
@@ -325,6 +326,7 @@ class PerpendicularCleaner:
         )
         return self.output_layer
 
+
 # [Original Code]--> more flexible filtering with user-defined expressions is written below
 # Perform the spatial joining between the original flowlines and the remaining perpendicular lines
 # class SpatialJoinWithPerpendicularlines:
@@ -495,6 +497,7 @@ Or without list, User can also send like this:
 Join_Count >= 5 OR stream_order > 2 AND slope < 0.001
 """
 
+
 class SpatialJoinWithPerpendicularlines:
     def __init__(
         self,
@@ -525,7 +528,9 @@ class SpatialJoinWithPerpendicularlines:
         # Get project paths
         self.project_paths = setup_project.only_paths()
         self.perp_gpkg = self.project_paths.output_reach_point_perp_gpkg
-        self.output_reach_point_prep_gpkg = self.project_paths.output_reach_point_perp_gpkg
+        self.output_reach_point_prep_gpkg = (
+            self.project_paths.output_reach_point_perp_gpkg
+        )
 
         self.joined_1to1 = None
         self.filtered_gdf = None
@@ -563,14 +568,15 @@ class SpatialJoinWithPerpendicularlines:
             self.orig_gdf, self.perp_gdf, how="left", predicate="intersects"
         )
         if "geometry_left" in self.joined_1toN.columns:
-            self.joined_1toN = (
-                self.joined_1toN.set_geometry("geometry_left")
-                .drop(columns=["geometry_right"], errors="ignore")
+            self.joined_1toN = self.joined_1toN.set_geometry("geometry_left").drop(
+                columns=["geometry_right"], errors="ignore"
             )
 
     # Compute join counts per original index
     def filter_and_count(self):
-        self.joined_filtered = self.joined_1toN[self.joined_1toN["index_right"].notna()].copy()
+        self.joined_filtered = self.joined_1toN[
+            self.joined_1toN["index_right"].notna()
+        ].copy()
         counts = self.joined_filtered.groupby(self.joined_filtered.index).size()
         self.joined_filtered["Join_Count"] = (
             self.joined_filtered.index.to_series().map(counts).astype(int)
@@ -581,8 +587,8 @@ class SpatialJoinWithPerpendicularlines:
             subset=self.unique_id, keep="first"
         )
 
-    # helpers for user-defined filters 
-    _SAFE_CHARS_RE = re.compile(r"^[\s\w\.\(\)\|\&\!\=\<\>\+\-\*/%,]+$") 
+    # helpers for user-defined filters
+    _SAFE_CHARS_RE = re.compile(r"^[\s\w\.\(\)\|\&\!\=\<\>\+\-\*/%,]+$")
 
     def _normalize_expr(self, expr: str) -> str:
         """
@@ -597,7 +603,7 @@ class SpatialJoinWithPerpendicularlines:
 
         # Logical operators
         e = re.sub(r"\bAND\b", "&", e, flags=re.IGNORECASE)
-        e = re.sub(r"\bOR\b",  "|", e, flags=re.IGNORECASE)
+        e = re.sub(r"\bOR\b", "|", e, flags=re.IGNORECASE)
 
         # Special param name -> real column
         e = re.sub(r"\bmin_join_count\b", "Join_Count", e, flags=re.IGNORECASE)
@@ -617,10 +623,10 @@ class SpatialJoinWithPerpendicularlines:
                 "User filter contains unsupported characters. "
                 "Allowed: letters, digits, _, spaces, ., () , operators & | ! = < > + - * / % ,"
             )
-            
+
         # disallow double underscores and attribute access patterns
         if "__" in expr or "." in expr and not re.search(r"\b\d+\.\d+\b", expr):
-            pass 
+            pass
 
     def _combine_user_filters(self, df: pd.DataFrame) -> pd.Series:
         """
@@ -630,7 +636,11 @@ class SpatialJoinWithPerpendicularlines:
         if self.user_filter is None:
             return pd.Series(True, index=df.index)
 
-        exprs = self.user_filter if isinstance(self.user_filter, list) else [self.user_filter]
+        exprs = (
+            self.user_filter
+            if isinstance(self.user_filter, list)
+            else [self.user_filter]
+        )
         mask = pd.Series(True, index=df.index)
         for raw in exprs:
             e = self._normalize_expr(raw)
@@ -638,9 +648,13 @@ class SpatialJoinWithPerpendicularlines:
             try:
                 part = df.eval(e, engine="python")
                 if part.dtype != bool:
-                    raise ValueError(f"User filter did not evaluate to boolean mask: '{raw}'")
+                    raise ValueError(
+                        f"User filter did not evaluate to boolean mask: '{raw}'"
+                    )
             except Exception as ex:
-                raise ValueError(f"Failed to evaluate user filter '{raw}': {ex}") from ex
+                raise ValueError(
+                    f"Failed to evaluate user filter '{raw}': {ex}"
+                ) from ex
             mask &= part
         return mask
 
@@ -667,8 +681,8 @@ class SpatialJoinWithPerpendicularlines:
     def write_joined_output(self):
         layer1 = (
             f"orig_join_perp_notcross_intersected_{self.identifier}"
-            if self.identifier else
-            "orig_join_perp_notcross_intersected"
+            if self.identifier
+            else "orig_join_perp_notcross_intersected"
         )
         self.joined_1to1.to_file(
             self.output_reach_point_prep_gpkg, layer=layer1, driver="GPKG"
@@ -678,8 +692,8 @@ class SpatialJoinWithPerpendicularlines:
     def write_filtered_output(self):
         layer2 = (
             f"orig_join_perp_notcross_intersected_filtered_{self.identifier}"
-            if self.identifier else
-            "orig_join_perp_notcross_intersected_filtered"
+            if self.identifier
+            else "orig_join_perp_notcross_intersected_filtered"
         )
         self.filtered_layer_name = layer2
         self.filtered_gdf.to_file(
@@ -699,6 +713,7 @@ class SpatialJoinWithPerpendicularlines:
             f"Wrote {len(self.filtered_gdf)} further found flowlines "
             f"({cond_txt}) to {self.output_reach_point_prep_gpkg}/{self.filtered_layer_name}"
         )
+
 
 # Merge the already extracted flowlines with the perpendicular based extracted flowlines
 class merge_and_drop_duplicates:

@@ -2,6 +2,7 @@ import geopandas as gpd
 from typing import Optional
 from pathlib import Path
 
+
 class FlowlineFieldViewer:
     """
     Utility class to inspect available fields in the join flowline dataset.
@@ -46,14 +47,18 @@ class FlowlineFieldViewer:
                     # Read the first available layer automatically
                     layers = gpd.io.file.fiona.listlayers(self.boundary_path)
                     first_layer = layers[0]
-                    print(f" No layer specified. Using first available layer: '{first_layer}'")
+                    print(
+                        f" No layer specified. Using first available layer: '{first_layer}'"
+                    )
                     gdf = gpd.read_file(self.boundary_path, layer=first_layer)
             elif file_ext == ".shp":
                 gdf = gpd.read_file(self.boundary_path)
             else:
                 raise ValueError(f"Unsupported file type: {file_ext}")
         except Exception as e:
-            raise RuntimeError(f"Failed to read {self.layer_name or 'file'} from {self.boundary_path}: {e}")
+            raise RuntimeError(
+                f"Failed to read {self.layer_name or 'file'} from {self.boundary_path}: {e}"
+            )
         return gdf
 
     def print_summary(self):
