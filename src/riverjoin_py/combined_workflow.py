@@ -119,96 +119,100 @@ class run_riverjoin:
             identifier=self.identifier,
         )
 
-        # tracing the downstream segments
-        traced_downstream(
-            unique_id=self.unique_id,
-            unique_id_nextDown=self.unique_id_nextDown,
-            join_fl=self.join_fl,
-            join_fl_layer=self.join_fl_layer,
+        # Check the situation of the extraction--> maybe need to terminate the process here if no or all flowlines got extracted!!
+        cs = check_situation(
             identifier=self.identifier,
         )
 
-        # Check the situation of the extraction--> maybe need to terminate the process here is no or all flowlines got extracted!!
-        check_situation(
-            identifier=self.identifier,
-            write_all_extracted=True,
-        )
-
-        # create nodes for perpendicular lines for further extraction
-        create_nodes(
-            target_reach_unique_id_field=self.target_reach_unique_id_field,
-            output_clip_layer=self.output_clip_layer,
-            identifier=self.identifier,
-            spacing=self.spacing,
-        )
-
-        # Generate perpendicular lines along the created nodes
-        generate_perpendicular_lines(
-            spacing=self.spacing,
-            perp_line_length=self.perp_line_length,
-            identifier=self.identifier,
-            node_output_layer=self.node_output_layer,
-        )
-
-        # Perpendicular lines cleaning
-        PerpendicularCleaner(
-            spacing=self.spacing,
-            perp_line_length=self.perp_line_length,
-            identifier=self.identifier,
-        )
-
-        # Spatial join with perpendicular lines
-        SpatialJoinWithPerpendicularlines(
-            join_fl=self.join_fl,
-            unique_id=self.unique_id,
-            min_join_count=self.min_join_count,
-            min_strm_order=self.min_strm_order,
-            join_fl_layer=self.join_fl_layer,
-            strm_order_field=self.strm_order_field,
-            identifier=self.identifier,
-            filter_eqn=self.filter_eqn,
-        )
-
-        # Merging and dropping duplicates
-        merge_and_drop_duplicates(
-            join_fl=self.join_fl,
-            join_fl_layer=self.join_fl_layer,
-            identifier=self.identifier,
-        )
-
-        # Reconstructing disconnected segments if any
-        ReconstructDisconnectedSegments(
-            unique_id=self.unique_id,
-            unique_id_nextDown=self.unique_id_nextDown,
-            join_fl=self.join_fl,
-            join_fl_layer=self.join_fl_layer,
-            identifier=self.identifier,
-        )
-
-        # Compare the basic statistics of line length between the extracted and target flowlines
-        compare_linelength(
-            identifier=self.identifier,
-            output_fl=self.output_fl,
-            extracted_fl=self.extracted_fl,
-            output_layer=self.output_clip_layer,
-        )
-
-        # Transfer the attribute from one network to another
-        if self.transfer_attributes:
-            NodeExtractor(
-                target_network_unique_id_field=self.unique_id,
-                identifier=self.identifier,
-                spacing=self.node_spacing,
-                node_number=self.node_number,
-            )
-
-            JoinNearestFlowLineAttributes(
-                target_network_unique_id_field=self.unique_id,
+        # Run the next steps or terminate based on situation
+        if cs.situation == "extract_upstream_others":
+            # tracing the downstream segments
+            traced_downstream(
+                unique_id=self.unique_id,
+                unique_id_nextDown=self.unique_id_nextDown,
+                join_fl=self.join_fl,
+                join_fl_layer=self.join_fl_layer,
                 identifier=self.identifier,
             )
 
-            AggregateJoinedFlowlines(
-                target_network_unique_id_field=self.unique_id,
-                join_network_unique_id_field=self.target_reach_unique_id_field,
+            # create nodes for perpendicular lines for further extraction
+            create_nodes(
+                target_reach_unique_id_field=self.target_reach_unique_id_field,
+                output_clip_layer=self.output_clip_layer,
+                identifier=self.identifier,
+                spacing=self.spacing,
+            )
+
+            # Generate perpendicular lines along the created nodes
+            generate_perpendicular_lines(
+                spacing=self.spacing,
+                perp_line_length=self.perp_line_length,
+                identifier=self.identifier,
+                node_output_layer=self.node_output_layer,
+            )
+
+            # Perpendicular lines cleaning
+            PerpendicularCleaner(
+                spacing=self.spacing,
+                perp_line_length=self.perp_line_length,
                 identifier=self.identifier,
             )
+
+            # Spatial join with perpendicular lines
+            SpatialJoinWithPerpendicularlines(
+                join_fl=self.join_fl,
+                unique_id=self.unique_id,
+                min_join_count=self.min_join_count,
+                min_strm_order=self.min_strm_order,
+                join_fl_layer=self.join_fl_layer,
+                strm_order_field=self.strm_order_field,
+                identifier=self.identifier,
+                filter_eqn=self.filter_eqn,
+            )
+
+            # Merging and dropping duplicates
+            merge_and_drop_duplicates(
+                join_fl=self.join_fl,
+                join_fl_layer=self.join_fl_layer,
+                identifier=self.identifier,
+            )
+
+            # Reconstructing disconnected segments if any
+            ReconstructDisconnectedSegments(
+                unique_id=self.unique_id,
+                unique_id_nextDown=self.unique_id_nextDown,
+                join_fl=self.join_fl,
+                join_fl_layer=self.join_fl_layer,
+                identifier=self.identifier,
+            )
+
+            # Compare the basic statistics of line length between the extracted and target flowlines
+            compare_linelength(
+                identifier=self.identifier,
+                output_fl=self.output_fl,
+                extracted_fl=self.extracted_fl,
+                output_layer=self.output_clip_layer,
+            )
+
+            # Transfer the attribute from one network to another
+            if self.transfer_attributes:
+                NodeExtractor(
+                    target_network_unique_id_field=self.unique_id,
+                    identifier=self.identifier,
+                    spacing=self.node_spacing,
+                    node_number=self.node_number,
+                )
+
+                JoinNearestFlowLineAttributes(
+                    target_network_unique_id_field=self.unique_id,
+                    identifier=self.identifier,
+                )
+
+                AggregateJoinedFlowlines(
+                    target_network_unique_id_field=self.unique_id,
+                    join_network_unique_id_field=self.target_reach_unique_id_field,
+                    identifier=self.identifier,
+                )
+        else:
+            id_msg = f" for {self.identifier}" if self.identifier is not None else ""
+            print(f"Terminating further processing as '{cs.situation}'{id_msg}.")

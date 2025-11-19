@@ -624,14 +624,27 @@ class SpatialJoinWithPerpendicularlines:
                 "Allowed: letters, digits, _, spaces, ., () , operators & | ! = < > + - * / % ,"
             )
 
-        # disallow double underscores and attribute access patterns
-        if "__" in expr or "." in expr and not re.search(r"\b\d+\.\d+\b", expr):
-            pass
+        # block dunder attempts
+        if "__" in expr:
+            raise ValueError("Disallowed token '__' in expression.")
+
+        # allow decimals (e.g., 3.14) but block attribute-like dots (e.g., a.b)
+        if "." in expr and not re.search(r"\b\d+\.\d+\b", expr):
+            raise ValueError("Dot notation not allowed (attribute access is disallowed).")
+        
+    def _show_filter_schema(self, df: pd.DataFrame, preview: int = 0) -> None:
+        # names and dtypes only
+        print("\n[Schema] Column names and dtypes:")
+        for col, dt in df.dtypes.items():
+            print(f"  - {col}: {dt}")
 
     def _combine_user_filters(self, df: pd.DataFrame) -> pd.Series:
         """
         Accepts str or list[str]. Returns a boolean mask.
         Multiple strings are combined with '&'.
+
+        Magic tokens:
+            - "COLUMNS": print schema and still apply other expressions.
         """
         if self.user_filter is None:
             return pd.Series(True, index=df.index)
@@ -641,10 +654,23 @@ class SpatialJoinWithPerpendicularlines:
             if isinstance(self.user_filter, list)
             else [self.user_filter]
         )
+
+        # magic: print schema, then continue with remaining expressions
+        MAGIC = {"COLUMNS"}
+        if any(isinstance(x, str) and x.strip().upper() in MAGIC for x in exprs):
+            self._show_filter_schema(df)  # prints names + dtypes
+            exprs = [x for x in exprs if not (isinstance(x, str) and x.strip().upper() in MAGIC)]
+            if not exprs:
+                return pd.Series(True, index=df.index)
+
         mask = pd.Series(True, index=df.index)
         for raw in exprs:
             e = self._normalize_expr(raw)
             self._validate_expr(e)
+
+            # # print the processed expression before eval
+            # print(f"[filter] raw: {raw}  ->  normalized: {e}")
+
             try:
                 part = df.eval(e, engine="python")
                 if part.dtype != bool:
@@ -656,7 +682,7 @@ class SpatialJoinWithPerpendicularlines:
                     f"Failed to evaluate user filter '{raw}': {ex}"
                 ) from ex
             mask &= part
-        return mask
+        return mask        
 
     # Apply filters based on the parameters
     def apply_final_filter(self):
@@ -883,7 +909,9 @@ class ReconstructDisconnectedSegments:
 
     def run(self):
         self.read_inputs()
+        self.dtype_alignment()
         self.find_disconnected_segments()
+        self.trace_missing_segments()
         self.export_missing_reaches()
         self.merge_and_save_final()
         self.print_summary()
@@ -898,86 +926,196 @@ class ReconstructDisconnectedSegments:
         else:
             self.orig_gdf = gpd.read_file(self.join_fl, layer=self.join_fl_layer)
 
-        self.hydro_ids = self.extract_gdf[self.unique_id].to_numpy()
-        self.nextdown_ids = self.extract_gdf[self.unique_id_nextDown].to_numpy()
+    @staticmethod
+    # Compare-only caster (does NOT modify original Series)
+    def _cast_for_compare(src: pd.Series, target_dtype) -> pd.Series:
+        if pd.api.types.is_integer_dtype(target_dtype):
+            # nullable Int64 handles NA cleanly
+            return pd.to_numeric(src, errors="coerce").astype("Int64")
+        if pd.api.types.is_string_dtype(target_dtype) or target_dtype == object:
+            return src.astype("string")
+        # fallback: best-effort copy cast
+        return src.astype(target_dtype, copy=True)
 
-    # Find downstream segments not in extracted set
+    def dtype_alignment(self):
+        # --- Decide compare space ---
+        uid_dtype   = self.extract_gdf[self.unique_id].dtype
+        next_dtype  = self.extract_gdf[self.unique_id_nextDown].dtype
+        same_dtype  = (uid_dtype == next_dtype)
+
+        if same_dtype:
+            # Use native dtypes directly (no temp views needed)
+            self.hydro_ids     = self.extract_gdf[self.unique_id]
+            self.nextdown_ids  = self.extract_gdf[self.unique_id_nextDown]
+            self.orig_ids      = self.orig_gdf[self.unique_id]
+            self.orig_next_ids = self.orig_gdf[self.unique_id_nextDown]
+        else:
+            # Use the dtype of extract_gdf[unique_id] as the TARGET everywhere (compare-only views)
+            self.hydro_ids     = self.extract_gdf[self.unique_id]  # keep native; it's already the target dtype
+            self.nextdown_ids  = self._cast_for_compare(self.extract_gdf[self.unique_id_nextDown], uid_dtype)
+            self.orig_ids      = self._cast_for_compare(self.orig_gdf[self.unique_id],             uid_dtype)
+            self.orig_next_ids = self._cast_for_compare(self.orig_gdf[self.unique_id_nextDown],    uid_dtype)
+
     def find_disconnected_segments(self):
-        valid_mask = pd.notnull(self.nextdown_ids)
-        nextdown_valid = self.nextdown_ids[valid_mask]
+        # ---- Disconnected ends ----
+        valid_mask        = self.nextdown_ids.notna()
+        nextdown_valid    = self.nextdown_ids[valid_mask]
+        self.disconnected_ends = nextdown_valid[~nextdown_valid.isin(self.hydro_ids)].dropna().unique()
+        # print(f"Found {len(self.disconnected_ends)} disconnected downstream ends in the 2nd round.")
 
-        disconnected_ends = np.unique(
-            nextdown_valid[~np.isin(nextdown_valid, self.hydro_ids)]
-        )
-        disconnected_segments = []
+    # Trace downstream from each disconnected end
+    def trace_missing_segments(self):
+        # Downstream map & trace in the same compare space (orig frames untouched)
+        down_map     = dict(zip(self.orig_ids, self.orig_next_ids))
+        orig_ids_set = set(self.orig_ids.dropna().unique())
 
-        for end_id in disconnected_ends:
+        self.disconnected_segments = []
+        for end_id in self.disconnected_ends:
             current_id = end_id
             missing_reaches = []
 
-            while pd.notnull(current_id):
-                match = self.orig_gdf[self.orig_gdf[self.unique_id] == current_id]
-                if match.empty:
+            while pd.notna(current_id):
+                if (current_id not in down_map) and (current_id not in orig_ids_set):
                     break
 
-                if current_id not in self.hydro_ids:
+                if not (self.hydro_ids == current_id).any():
                     missing_reaches.append(current_id)
 
                 # Advance downstream
-                current_id = match.iloc[0][self.unique_id_nextDown]
-                if pd.isnull(current_id) or (current_id in self.hydro_ids):
+                current_id = down_map.get(current_id, pd.NA)
+                if pd.isna(current_id) or (self.hydro_ids == current_id).any():
                     break
 
             if missing_reaches:
-                disconnected_segments.append(missing_reaches)
+                self.disconnected_segments.append(missing_reaches)
 
-        self.missing_ids = [fid for seg in disconnected_segments for fid in seg]
-
-    # Export missing segments to output_reach_gpkg
+    # Export Missing reaches
     def export_missing_reaches(self):
-        if self.missing_ids:
-            mask = self.orig_gdf[self.unique_id].isin(self.missing_ids)
-            self.missing_reaches_gdf = self.orig_gdf[mask].copy()
+        all_missing_ids = [fid for seg in self.disconnected_segments for fid in seg]
+        if all_missing_ids:
+            missing_mask = self.orig_ids.isin(pd.Series(all_missing_ids, dtype=self.orig_ids.dtype))
+            self.missing_reaches_gdf = self.orig_gdf.loc[missing_mask].copy()
         else:
             self.missing_reaches_gdf = self.orig_gdf.iloc[0:0].copy()
 
         if self.identifier:
-            self.merged_missing_layer = (
-                f"join_fl_merged_traced_reaches_{self.identifier}"
-            )
+            missing_layer = f"join_fl_merged_traced_reaches_{self.identifier}"
         else:
-            self.merged_missing_layer = f"join_fl_merged_traced_reaches"
+            missing_layer = "join_fl_merged_traced_reaches"
 
         self.missing_reaches_gdf.to_file(
-            self.output_reach_gpkg,
-            layer=self.merged_missing_layer,
-            driver="GPKG",
-            mode="w",
+            self.output_reach_gpkg, layer=missing_layer, driver="GPKG", mode="w"
         )
+        # print(
+        #     f"Exported {len(self.missing_reaches_gdf)} missing reaches to {missing_layer} in the 2nd round."
+        # )
 
-    # Merge with original extracted and write final layer
+    # Merge extracted reaches with missing reaches and finalize
     def merge_and_save_final(self):
         merged_gdf = gpd.GeoDataFrame(
             pd.concat([self.extract_gdf, self.missing_reaches_gdf], ignore_index=True),
-            crs=self.extract_gdf.crs,
+            crs=self.extract_gdf.crs
         )
+
         merged_gdf = merged_gdf.drop_duplicates(subset=["geometry"])
 
         if self.identifier:
             self.final_layer = f"join_fl_final_reaches_{self.identifier}"
         else:
-            self.final_layer = f"join_fl_final_reaches"
+            self.final_layer = "join_fl_final_reaches"
 
         self.result = merged_gdf
 
         merged_gdf.to_file(
-            self.output_final_reach_gpkg,
-            layer=self.final_layer,
-            driver="GPKG",
-            mode="w",
+            self.output_final_reach_gpkg, layer=self.final_layer, driver="GPKG", mode="w"
         )
 
     def print_summary(self):
         print(
             f"Saved reconstructed reaches to {self.output_final_reach_gpkg}/{self.final_layer}"
         )
+    
+
+
+
+
+    # # Find downstream segments not in extracted set
+    # def find_disconnected_segments(self):
+    #     valid_mask = pd.notnull(self.nextdown_ids)
+    #     nextdown_valid = self.nextdown_ids[valid_mask]
+
+    #     disconnected_ends = np.unique(
+    #         nextdown_valid[~np.isin(nextdown_valid, self.hydro_ids)]
+    #     )
+    #     disconnected_segments = []
+
+    #     for end_id in disconnected_ends:
+    #         current_id = end_id
+    #         missing_reaches = []
+
+    #         while pd.notnull(current_id):
+    #             match = self.orig_gdf[self.orig_gdf[self.unique_id] == current_id]
+    #             if match.empty:
+    #                 break
+
+    #             if current_id not in self.hydro_ids:
+    #                 missing_reaches.append(current_id)
+
+    #             # Advance downstream
+    #             current_id = match.iloc[0][self.unique_id_nextDown]
+    #             if pd.isnull(current_id) or (current_id in self.hydro_ids):
+    #                 break
+
+    #         if missing_reaches:
+    #             disconnected_segments.append(missing_reaches)
+
+    #     self.missing_ids = [fid for seg in disconnected_segments for fid in seg]
+
+    # # Export missing segments to output_reach_gpkg
+    # def export_missing_reaches(self):
+    #     if self.missing_ids:
+    #         mask = self.orig_gdf[self.unique_id].isin(self.missing_ids)
+    #         self.missing_reaches_gdf = self.orig_gdf[mask].copy()
+    #     else:
+    #         self.missing_reaches_gdf = self.orig_gdf.iloc[0:0].copy()
+
+    #     if self.identifier:
+    #         self.merged_missing_layer = (
+    #             f"join_fl_merged_traced_reaches_{self.identifier}"
+    #         )
+    #     else:
+    #         self.merged_missing_layer = f"join_fl_merged_traced_reaches"
+
+    #     self.missing_reaches_gdf.to_file(
+    #         self.output_reach_gpkg,
+    #         layer=self.merged_missing_layer,
+    #         driver="GPKG",
+    #         mode="w",
+    #     )
+
+    # # Merge with original extracted and write final layer
+    # def merge_and_save_final(self):
+    #     merged_gdf = gpd.GeoDataFrame(
+    #         pd.concat([self.extract_gdf, self.missing_reaches_gdf], ignore_index=True),
+    #         crs=self.extract_gdf.crs,
+    #     )
+    #     merged_gdf = merged_gdf.drop_duplicates(subset=["geometry"])
+
+    #     if self.identifier:
+    #         self.final_layer = f"join_fl_final_reaches_{self.identifier}"
+    #     else:
+    #         self.final_layer = f"join_fl_final_reaches"
+
+    #     self.result = merged_gdf
+
+    #     merged_gdf.to_file(
+    #         self.output_final_reach_gpkg,
+    #         layer=self.final_layer,
+    #         driver="GPKG",
+    #         mode="w",
+    #     )
+
+    # def print_summary(self):
+    #     print(
+    #         f"Saved reconstructed reaches to {self.output_final_reach_gpkg}/{self.final_layer}"
+    #     )

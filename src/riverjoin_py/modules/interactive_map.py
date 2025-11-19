@@ -153,24 +153,24 @@ class VizualizeOutputInteractively:
                 tooltip=self.unique_id,
             )
 
-        elif self.situation == "all_extracted":
-            self.map = gpd.read_file(
-                self.output_reach_gpkg, layer=self.output_clip_layer
-            ).explore(tiles="cartodbpositron", name="Clipped target", **base_kwargs)
-            join_simp.explore(
-                m=self.map,
-                name="Join (simplified)",
-                color="#732600",
-                style_kwds={"weight": 0.5},
-                tooltip=self.unique_id,
-            )
-            gpd.read_file(self.output_final_reach_gpkg, layer=self.final_layer).explore(
-                m=self.map,
-                name="Final reaches",
-                color="#E64C00",
-                style_kwds={"weight": 3},
-                tooltip=self.unique_id,
-            )
+        # elif self.situation == "all_extracted":
+        #     self.map = gpd.read_file(
+        #         self.output_reach_gpkg, layer=self.output_clip_layer
+        #     ).explore(tiles="cartodbpositron", name="Clipped target", **base_kwargs)
+        #     join_simp.explore(
+        #         m=self.map,
+        #         name="Join (simplified)",
+        #         color="#732600",
+        #         style_kwds={"weight": 0.5},
+        #         tooltip=self.unique_id,
+        #     )
+        #     gpd.read_file(self.output_final_reach_gpkg, layer=self.final_layer).explore(
+        #         m=self.map,
+        #         name="Final reaches",
+        #         color="#E64C00",
+        #         style_kwds={"weight": 3},
+        #         tooltip=self.unique_id,
+        #     )
 
         elif self.situation == "extract_upstream_others":
             self.map = gpd.read_file(
