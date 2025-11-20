@@ -630,8 +630,10 @@ class SpatialJoinWithPerpendicularlines:
 
         # allow decimals (e.g., 3.14) but block attribute-like dots (e.g., a.b)
         if "." in expr and not re.search(r"\b\d+\.\d+\b", expr):
-            raise ValueError("Dot notation not allowed (attribute access is disallowed).")
-        
+            raise ValueError(
+                "Dot notation not allowed (attribute access is disallowed)."
+            )
+
     def _show_filter_schema(self, df: pd.DataFrame, preview: int = 0) -> None:
         # names and dtypes only
         print("\n[Schema] Column names and dtypes:")
@@ -659,7 +661,11 @@ class SpatialJoinWithPerpendicularlines:
         MAGIC = {"COLUMNS"}
         if any(isinstance(x, str) and x.strip().upper() in MAGIC for x in exprs):
             self._show_filter_schema(df)  # prints names + dtypes
-            exprs = [x for x in exprs if not (isinstance(x, str) and x.strip().upper() in MAGIC)]
+            exprs = [
+                x
+                for x in exprs
+                if not (isinstance(x, str) and x.strip().upper() in MAGIC)
+            ]
             if not exprs:
                 return pd.Series(True, index=df.index)
 
@@ -682,7 +688,7 @@ class SpatialJoinWithPerpendicularlines:
                     f"Failed to evaluate user filter '{raw}': {ex}"
                 ) from ex
             mask &= part
-        return mask        
+        return mask
 
     # Apply filters based on the parameters
     def apply_final_filter(self):
@@ -939,34 +945,44 @@ class ReconstructDisconnectedSegments:
 
     def dtype_alignment(self):
         # --- Decide compare space ---
-        uid_dtype   = self.extract_gdf[self.unique_id].dtype
-        next_dtype  = self.extract_gdf[self.unique_id_nextDown].dtype
-        same_dtype  = (uid_dtype == next_dtype)
+        uid_dtype = self.extract_gdf[self.unique_id].dtype
+        next_dtype = self.extract_gdf[self.unique_id_nextDown].dtype
+        same_dtype = uid_dtype == next_dtype
 
         if same_dtype:
             # Use native dtypes directly (no temp views needed)
-            self.hydro_ids     = self.extract_gdf[self.unique_id]
-            self.nextdown_ids  = self.extract_gdf[self.unique_id_nextDown]
-            self.orig_ids      = self.orig_gdf[self.unique_id]
+            self.hydro_ids = self.extract_gdf[self.unique_id]
+            self.nextdown_ids = self.extract_gdf[self.unique_id_nextDown]
+            self.orig_ids = self.orig_gdf[self.unique_id]
             self.orig_next_ids = self.orig_gdf[self.unique_id_nextDown]
         else:
             # Use the dtype of extract_gdf[unique_id] as the TARGET everywhere (compare-only views)
-            self.hydro_ids     = self.extract_gdf[self.unique_id]  # keep native; it's already the target dtype
-            self.nextdown_ids  = self._cast_for_compare(self.extract_gdf[self.unique_id_nextDown], uid_dtype)
-            self.orig_ids      = self._cast_for_compare(self.orig_gdf[self.unique_id],             uid_dtype)
-            self.orig_next_ids = self._cast_for_compare(self.orig_gdf[self.unique_id_nextDown],    uid_dtype)
+            self.hydro_ids = self.extract_gdf[
+                self.unique_id
+            ]  # keep native; it's already the target dtype
+            self.nextdown_ids = self._cast_for_compare(
+                self.extract_gdf[self.unique_id_nextDown], uid_dtype
+            )
+            self.orig_ids = self._cast_for_compare(
+                self.orig_gdf[self.unique_id], uid_dtype
+            )
+            self.orig_next_ids = self._cast_for_compare(
+                self.orig_gdf[self.unique_id_nextDown], uid_dtype
+            )
 
     def find_disconnected_segments(self):
         # ---- Disconnected ends ----
-        valid_mask        = self.nextdown_ids.notna()
-        nextdown_valid    = self.nextdown_ids[valid_mask]
-        self.disconnected_ends = nextdown_valid[~nextdown_valid.isin(self.hydro_ids)].dropna().unique()
+        valid_mask = self.nextdown_ids.notna()
+        nextdown_valid = self.nextdown_ids[valid_mask]
+        self.disconnected_ends = (
+            nextdown_valid[~nextdown_valid.isin(self.hydro_ids)].dropna().unique()
+        )
         # print(f"Found {len(self.disconnected_ends)} disconnected downstream ends in the 2nd round.")
 
     # Trace downstream from each disconnected end
     def trace_missing_segments(self):
         # Downstream map & trace in the same compare space (orig frames untouched)
-        down_map     = dict(zip(self.orig_ids, self.orig_next_ids))
+        down_map = dict(zip(self.orig_ids, self.orig_next_ids))
         orig_ids_set = set(self.orig_ids.dropna().unique())
 
         self.disconnected_segments = []
@@ -993,7 +1009,9 @@ class ReconstructDisconnectedSegments:
     def export_missing_reaches(self):
         all_missing_ids = [fid for seg in self.disconnected_segments for fid in seg]
         if all_missing_ids:
-            missing_mask = self.orig_ids.isin(pd.Series(all_missing_ids, dtype=self.orig_ids.dtype))
+            missing_mask = self.orig_ids.isin(
+                pd.Series(all_missing_ids, dtype=self.orig_ids.dtype)
+            )
             self.missing_reaches_gdf = self.orig_gdf.loc[missing_mask].copy()
         else:
             self.missing_reaches_gdf = self.orig_gdf.iloc[0:0].copy()
@@ -1014,7 +1032,7 @@ class ReconstructDisconnectedSegments:
     def merge_and_save_final(self):
         merged_gdf = gpd.GeoDataFrame(
             pd.concat([self.extract_gdf, self.missing_reaches_gdf], ignore_index=True),
-            crs=self.extract_gdf.crs
+            crs=self.extract_gdf.crs,
         )
 
         merged_gdf = merged_gdf.drop_duplicates(subset=["geometry"])
@@ -1027,17 +1045,16 @@ class ReconstructDisconnectedSegments:
         self.result = merged_gdf
 
         merged_gdf.to_file(
-            self.output_final_reach_gpkg, layer=self.final_layer, driver="GPKG", mode="w"
+            self.output_final_reach_gpkg,
+            layer=self.final_layer,
+            driver="GPKG",
+            mode="w",
         )
 
     def print_summary(self):
         print(
             f"Saved reconstructed reaches to {self.output_final_reach_gpkg}/{self.final_layer}"
         )
-    
-
-
-
 
     # # Find downstream segments not in extracted set
     # def find_disconnected_segments(self):

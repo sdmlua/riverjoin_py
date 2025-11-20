@@ -3,10 +3,10 @@ from pathlib import Path
 
 # Defining the flowlines path for the testing
 join_fl = Path(
-    "/Users/Supath/Downloads/SDML/RiverJoin/testdata/streams_715.gpkg"
+    "./testdata/streams_715.gpkg"
 )  # Path to join flowlines
 target_fl = Path(
-    "/Users/Supath/Downloads/SDML/RiverJoin/testdata/SWORDv16_flowlines.gpkg"
+    "./testdata/SWORDv16_flowlines.gpkg"
 )  # Path to target flowlines
 join_fl_layer = "streams_715"  # Layer name of the join_fl (if GPKG or GDB)
 target_fl_layer = (
@@ -14,7 +14,7 @@ target_fl_layer = (
 )
 
 boundary = Path(
-    "/Users/supath/Downloads/MSResearch/RiverJoin/testdata/test_boundary.shp"
+    "./testdata/test_boundary.shp"
 )  # Path to an explicit boundary polygon for clipping else it uses the bbox of the join flowlines
 boundary_layer = None  # Layer name inside boundary (if GPKG or GDB) if SHP or kml or json, this can be None
 
@@ -85,14 +85,14 @@ def test_clean_perpendicular_lines():
     print("Perpendicular lines cleaned successfully.")
 
 
-# #View the fields of the flowline dataset to decide how you want to set the parameters for the next steps
-# def test_view_flowline_fields():
-#     rj.FlowlineFieldViewer(
-#         boundary_path=join_fl,
-#         layer_name=join_fl_layer,  # Optional if the join_fl is not GPKG or GDB
-#         # show_types=True,  # If True, print column names with data types
-#         limit=5,  # Number of sample rows to preview
-#     )
+#View the fields of the flowline dataset to decide how you want to set the parameters for the next steps
+def test_view_flowline_fields():
+    rj.FlowlineFieldViewer(
+        flowline=join_fl,
+        layer_name=join_fl_layer,  # Optional if the join_fl is not GPKG or GDB
+        # show_types=True,  # If True, print column names with data types
+        limit=5,  # Number of sample rows to preview
+    )
 
 # Step 4: 4.4  - Perform the spatial join between the original flowlines and the remaining perpendicular lines
 """
