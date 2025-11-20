@@ -1,12 +1,12 @@
-from riverjoin_py.modules.project_initialization import setup_project
-from riverjoin_py.modules.setup_hydrofabric import clip_flowlines
+from riverjoin.modules.project_initialization import setup_project
+from riverjoin.modules.setup_hydrofabric import clip_flowlines
 
-from riverjoin_py.modules.project_initialization import setup_project
-from riverjoin_py.modules.setup_hydrofabric import clip_flowlines
-from riverjoin_py.modules.flowlines_buffer import StreamNetworkExtractor
-from riverjoin_py.modules.traced_downstream import traced_downstream
-from riverjoin_py.modules.situation_checker import check_situation
-from riverjoin_py.modules.perpendicularlines import (
+from riverjoin.modules.project_initialization import setup_project
+from riverjoin.modules.setup_hydrofabric import clip_flowlines
+from riverjoin.modules.flowlines_buffer import StreamNetworkExtractor
+from riverjoin.modules.traced_downstream import traced_downstream
+from riverjoin.modules.situation_checker import check_situation
+from riverjoin.modules.perpendicularlines import (
     create_nodes,
     generate_perpendicular_lines,
     PerpendicularCleaner,
@@ -14,9 +14,9 @@ from riverjoin_py.modules.perpendicularlines import (
     merge_and_drop_duplicates,
     ReconstructDisconnectedSegments,
 )
-from riverjoin_py.modules.interactive_map import VizualizeOutputInteractively
-from riverjoin_py.modules.compare_linelength import compare_linelength
-from riverjoin_py.modules.attribute_transfer import (
+from riverjoin.modules.interactive_map import VizualizeOutputInteractively
+from riverjoin.modules.compare_linelength import compare_linelength
+from riverjoin.modules.attribute_transfer import (
     NodeExtractor,
     JoinNearestFlowLineAttributes,
     AggregateJoinedFlowlines,
@@ -24,7 +24,7 @@ from riverjoin_py.modules.attribute_transfer import (
 
 
 # utilities
-from riverjoin_py.utilis import FlowlineFieldViewer
+from riverjoin.utilis import FlowlineFieldViewer
 
 __all__ = [
     "setup_project",

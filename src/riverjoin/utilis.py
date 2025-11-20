@@ -11,7 +11,7 @@ class FlowlineFieldViewer:
 
     def __init__(
         self,
-        boundary_path: str,
+        flowline: str,
         layer_name: Optional[str] = None,
         show_types: bool = True,
         limit: Optional[int] = None,
@@ -28,7 +28,7 @@ class FlowlineFieldViewer:
         limit : Optional[int]
             Number of sample rows to preview.
         """
-        self.boundary_path = boundary_path
+        self.flowline = flowline
         self.layer_name = layer_name
         self.show_types = show_types
         self.limit = limit
@@ -37,27 +37,27 @@ class FlowlineFieldViewer:
         self.print_summary()
 
     def _read_data(self):
-        file_ext = Path(self.boundary_path).suffix.lower()
+        file_ext = Path(self.flowline).suffix.lower()
 
         try:
             if file_ext == ".gpkg":
                 if self.layer_name:
-                    gdf = gpd.read_file(self.boundary_path, layer=self.layer_name)
+                    gdf = gpd.read_file(self.flowline, layer=self.layer_name)
                 else:
                     # Read the first available layer automatically
-                    layers = gpd.io.file.fiona.listlayers(self.boundary_path)
+                    layers = gpd.io.file.fiona.listlayers(self.flowline)
                     first_layer = layers[0]
                     print(
                         f" No layer specified. Using first available layer: '{first_layer}'"
                     )
-                    gdf = gpd.read_file(self.boundary_path, layer=first_layer)
+                    gdf = gpd.read_file(self.flowline, layer=first_layer)
             elif file_ext == ".shp":
-                gdf = gpd.read_file(self.boundary_path)
+                gdf = gpd.read_file(self.flowline)
             else:
                 raise ValueError(f"Unsupported file type: {file_ext}")
         except Exception as e:
             raise RuntimeError(
-                f"Failed to read {self.layer_name or 'file'} from {self.boundary_path}: {e}"
+                f"Failed to read {self.layer_name or 'file'} from {self.flowline}: {e}"
             )
         return gdf
 

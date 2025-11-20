@@ -1,5 +1,5 @@
 [project]
-name = "riverjoin-py"
+name = "riverjoin"
 version = "0.1.0"
 description = "This is a river join implementation in Python."
 authors = [

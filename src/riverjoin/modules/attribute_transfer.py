@@ -247,6 +247,7 @@ class JoinNearestFlowLineAttributes:
          - enriched flowlines to output_gpkg/output_flowlines_layer
          - enriched flowlines (no geometry) as CSV alongside the GPKG
     """
+
     def __init__(
         self,
         target_network_unique_id_field: str,

@@ -1,34 +1,32 @@
 import riverjoin_py as rj
 from pathlib import Path
 
-identifier = "03020201"
-
 # Defining the flowlines path for the testing
 join_fl = Path(
-    # "/Users/Supath/Downloads/SDML/RiverJoin/testdata/streams_715.gpkg"
-    f"/Volumes/MacOS/UA/Dataset/hand_fim_4_8_6_1/{identifier}/branches/0/demDerived_reaches_split_filtered_addedAttributes_crosswalked_0.gpkg"
+    "./testdata/streams_715.gpkg"
 )  # Path to join flowlines
 target_fl = Path(
-    "/Volumes/MacOS/UA/Dataset/SWORD/SWORD_v17_gpkg/na_sword_reaches_v17.gpkg"
+    "./testdata/SWORDv16_flowlines.gpkg"
 )  # Path to target flowlines
-join_fl_layer = "demDerived_reaches_split_filtered_addedAttributes_crosswalked_0"  # "streams_715"  # Layer name of the join_fl (if GPKG or GDB)
+join_fl_layer = "streams_715"  # Layer name of the join_fl (if GPKG or GDB)
 target_fl_layer = (
-    "reaches"  # Layer name of the target_fl (if GPKG or GDB)
+    "global_sword_reaches_v16_OID32"  # Layer name of the target_fl (if GPKG or GDB)
 )
+
 boundary = Path(
-    "/Users/Supath/Downloads/SDML/RiverJoin/testdata/test_boundary.shp"
+    "./testdata/test_boundary.shp"
 )  # Path to an explicit boundary polygon for clipping else it uses the bbox of the join flowlines
 boundary_layer = None  # Layer name inside boundary (if GPKG or GDB) if SHP or kml or json, this can be None
 output_clip_layer = None  # Layer name for the clipped geopackage, if not provided it defaults to "ClippedFlowlines"
-
+identifier = "test_run"  # It is optional=None; it is just for clarity in the output layer names for GPKG, and more important if user wants to investigate multiple runs with different parameters
 
 # Combined test function to run the entire riverjoin workflow
 def test_combined_riverjoin():
     rj.run_riverjoin(
         join_fl=join_fl,
         target_fl=target_fl,
-        unique_id="HydroID",   #FIM = HydroID
-        unique_id_nextDown="NextDownID", # NextDownID
+        unique_id="HydroID",  # FIM = HydroID
+        unique_id_nextDown="NextDownID",  # NextDownID
         target_reach_unique_id_field="reach_id",
         join_fl_layer=join_fl_layer,
         target_fl_layer=target_fl_layer,
@@ -37,20 +35,19 @@ def test_combined_riverjoin():
         output_clip_layer=None,
         node_output_layer=None,
         identifier=identifier,
-
         buffer_distance=80,
         # spacing_join_fl=200,   # Spacing between noded points on join flowlines to generate perp lines-->required in initial steps
         perp_line_length=700,  # Length of the perpendicular lines
-
         # Option 1: Higher priority
         # filter_eqn=None,   # Use the default logic
-        filter_eqn=["COLUMNS", "(Join_Count >= 2 & order_ >= 2) OR Join_Count >= 5"],   # "COLUMNS" to print the column names
-
-        # Option 2: Lower priority           
+        filter_eqn=[
+            "COLUMNS",
+            "(Join_Count >= 2 & order_ >= 2) OR Join_Count >= 5",
+        ],  # "COLUMNS" to print the column names
+        # Option 2: Lower priority
         # min_join_count=5,   # I added
         # strm_order_field="order_",
         # min_strm_order=2,
-
         # transfer_attributes=False,
         # node_spacing=400,  # specify spacing in meters; to get attribute to the extracted flowlines
         # node_number = 10 # if spacing is there, node_number should be None

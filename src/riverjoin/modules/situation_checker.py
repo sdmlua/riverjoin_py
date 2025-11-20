@@ -48,7 +48,7 @@ class check_situation:
             .drop_duplicates(subset="geometry")
             .reset_index(drop=True)
         )
-        
+
         print(f"Read {len(self.extract_gdf)} extracted flowlines.")
 
     def compare_counts(self):

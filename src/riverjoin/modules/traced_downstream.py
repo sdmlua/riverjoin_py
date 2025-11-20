@@ -80,34 +80,44 @@ class traced_downstream:
 
     def dtype_unify(self):
         # --- Decide compare space ---
-        uid_dtype   = self.extract_gdf[self.unique_id].dtype
-        next_dtype  = self.extract_gdf[self.unique_id_nextDown].dtype
-        same_dtype  = (uid_dtype == next_dtype)
+        uid_dtype = self.extract_gdf[self.unique_id].dtype
+        next_dtype = self.extract_gdf[self.unique_id_nextDown].dtype
+        same_dtype = uid_dtype == next_dtype
 
         if same_dtype:
             # Use native dtypes directly (no temp views needed)
-            self.hydro_ids     = self.extract_gdf[self.unique_id]
-            self.nextdown_ids  = self.extract_gdf[self.unique_id_nextDown]
-            self.orig_ids      = self.orig_gdf[self.unique_id]
+            self.hydro_ids = self.extract_gdf[self.unique_id]
+            self.nextdown_ids = self.extract_gdf[self.unique_id_nextDown]
+            self.orig_ids = self.orig_gdf[self.unique_id]
             self.orig_next_ids = self.orig_gdf[self.unique_id_nextDown]
         else:
             # Use the dtype of extract_gdf[unique_id] as the TARGET everywhere (compare-only views)
-            self.hydro_ids     = self.extract_gdf[self.unique_id]  # keep native; it's already the target dtype
-            self.nextdown_ids  = self._cast_for_compare(self.extract_gdf[self.unique_id_nextDown], uid_dtype)
-            self.orig_ids      = self._cast_for_compare(self.orig_gdf[self.unique_id],             uid_dtype)
-            self.orig_next_ids = self._cast_for_compare(self.orig_gdf[self.unique_id_nextDown],    uid_dtype)
+            self.hydro_ids = self.extract_gdf[
+                self.unique_id
+            ]  # keep native; it's already the target dtype
+            self.nextdown_ids = self._cast_for_compare(
+                self.extract_gdf[self.unique_id_nextDown], uid_dtype
+            )
+            self.orig_ids = self._cast_for_compare(
+                self.orig_gdf[self.unique_id], uid_dtype
+            )
+            self.orig_next_ids = self._cast_for_compare(
+                self.orig_gdf[self.unique_id_nextDown], uid_dtype
+            )
 
     def find_disconnected(self):
         # ---- Disconnected ends ----
-        valid_mask        = self.nextdown_ids.notna()
-        nextdown_valid    = self.nextdown_ids[valid_mask]
-        self.disconnected_ends = nextdown_valid[~nextdown_valid.isin(self.hydro_ids)].dropna().unique()
+        valid_mask = self.nextdown_ids.notna()
+        nextdown_valid = self.nextdown_ids[valid_mask]
+        self.disconnected_ends = (
+            nextdown_valid[~nextdown_valid.isin(self.hydro_ids)].dropna().unique()
+        )
         print(f"Found {len(self.disconnected_ends)} disconnected downstream ends.")
 
     # Trace downstream from each disconnected end
     def trace_missing_reaches(self):
         # Downstream map & trace in the same compare space (orig frames untouched)
-        down_map     = dict(zip(self.orig_ids, self.orig_next_ids))
+        down_map = dict(zip(self.orig_ids, self.orig_next_ids))
         orig_ids_set = set(self.orig_ids.dropna().unique())
 
         self.disconnected_segments = []
@@ -157,7 +167,9 @@ class traced_downstream:
     def export_missing(self):
         all_missing_ids = [fid for seg in self.disconnected_segments for fid in seg]
         if all_missing_ids:
-            missing_mask = self.orig_ids.isin(pd.Series(all_missing_ids, dtype=self.orig_ids.dtype))
+            missing_mask = self.orig_ids.isin(
+                pd.Series(all_missing_ids, dtype=self.orig_ids.dtype)
+            )
             self.missing_reaches_gdf = self.orig_gdf.loc[missing_mask].copy()
         else:
             self.missing_reaches_gdf = self.orig_gdf.iloc[0:0].copy()
@@ -185,7 +197,7 @@ class traced_downstream:
     def merge_and_write(self):
         self.merged_gdf = gpd.GeoDataFrame(
             pd.concat([self.extract_gdf, self.missing_reaches_gdf], ignore_index=True),
-            crs=self.extract_gdf.crs
+            crs=self.extract_gdf.crs,
         )
 
         if self.identifier:
