@@ -195,6 +195,12 @@ class traced_downstream:
 
     # Merge extracted reaches with missing reaches and finalize
     def merge_and_write(self):
+
+        # 1) Align CRS BEFORE concatenation (fixes "Cannot determine common CRS" error)
+        if self.missing_reaches_gdf.crs != self.extract_gdf.crs:
+            # project missing to the canonical CRS of extracted
+            self.missing_reaches_gdf = self.missing_reaches_gdf.to_crs(self.extract_gdf.crs)
+
         self.merged_gdf = gpd.GeoDataFrame(
             pd.concat([self.extract_gdf, self.missing_reaches_gdf], ignore_index=True),
             crs=self.extract_gdf.crs,

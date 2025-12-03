@@ -823,6 +823,13 @@ class merge_and_drop_duplicates:
 
     # Merge traced and intersected flowlines row-wise
     def merge(self):
+
+        # 1) Align CRS
+        if (self.gdf_traced.crs is not None 
+            and self.gdf_intersected.crs is not None 
+            and self.gdf_traced.crs != self.gdf_intersected.crs):
+            self.gdf_intersected = self.gdf_intersected.to_crs(self.gdf_traced.crs)
+
         self.merged_gdf = gpd.GeoDataFrame(
             pd.concat([self.gdf_traced, self.gdf_intersected], ignore_index=True),
             crs=self.gdf_traced.crs,
@@ -1030,6 +1037,12 @@ class ReconstructDisconnectedSegments:
 
     # Merge extracted reaches with missing reaches and finalize
     def merge_and_save_final(self):
+
+        # 1) Align CRS BEFORE concatenation (fixes "Cannot determine common CRS" error)
+        if self.missing_reaches_gdf.crs != self.extract_gdf.crs:
+            # project missing to the canonical CRS of extracted
+            self.missing_reaches_gdf = self.missing_reaches_gdf.to_crs(self.extract_gdf.crs)
+
         merged_gdf = gpd.GeoDataFrame(
             pd.concat([self.extract_gdf, self.missing_reaches_gdf], ignore_index=True),
             crs=self.extract_gdf.crs,
