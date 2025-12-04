@@ -1,4 +1,6 @@
-import riverjoin_py as rj
+## Test on SWORD and GEOGLOWS flowlines
+
+import riverjoin as rj
 from pathlib import Path
 
 # Defining the flowlines path for the testing
