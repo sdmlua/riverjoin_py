@@ -233,7 +233,7 @@ class VizualizeOutputInteractively:
         if getattr(self, "identifier", None):
             filename_parts.append(self.identifier)
 
-        out_path = "_".join(filename_parts) + ".html"
+        out_path = "RiverJoin/" + "_".join(filename_parts) + ".html"
 
         self.map.save(out_path)
         print(f"Interactive map saved to {os.path.abspath(out_path)}")
