@@ -1038,114 +1038,72 @@ class ReconstructDisconnectedSegments:
     # Merge extracted reaches with missing reaches and finalize
     def merge_and_save_final(self):
 
-        # 1) Align CRS BEFORE concatenation (fixes "Cannot determine common CRS" error)
-        if self.missing_reaches_gdf.crs != self.extract_gdf.crs:
-            # project missing to the canonical CRS of extracted
-            self.missing_reaches_gdf = self.missing_reaches_gdf.to_crs(self.extract_gdf.crs)
+        # # 1) Align CRS BEFORE concatenation (fixes "Cannot determine common CRS" error)
+        # if self.missing_reaches_gdf.crs != self.extract_gdf.crs:
+        #     # project missing to the canonical CRS of extracted
+        #     self.missing_reaches_gdf = self.missing_reaches_gdf.to_crs(self.extract_gdf.crs)
 
-        merged_gdf = gpd.GeoDataFrame(
-            pd.concat([self.extract_gdf, self.missing_reaches_gdf], ignore_index=True),
-            crs=self.extract_gdf.crs,
+        # merged_gdf = gpd.GeoDataFrame(
+        #     pd.concat([self.extract_gdf, self.missing_reaches_gdf], ignore_index=True),
+        #     crs=self.extract_gdf.crs,
+        # )
+        
+        # merged_gdf = merged_gdf.drop_duplicates(subset=["geometry"])
+
+        # if self.identifier:
+        #     self.final_layer = f"join_fl_final_reaches_{self.identifier}"
+        # else:
+        #     self.final_layer = "join_fl_final_reaches"
+
+        # self.result = merged_gdf
+
+        # merged_gdf.to_file(
+        #     self.output_final_reach_gpkg,
+        #     layer=self.final_layer,
+        #     driver="GPKG",
+        #     mode="w",
+        # )
+
+        # 1) IDs to keep (no need to build merged_gdf)
+        final_ids = pd.concat(
+            [self.extract_gdf[self.unique_id], self.missing_reaches_gdf[self.unique_id]],
+            ignore_index=True
+        ).dropna().drop_duplicates()
+
+        # 2) Build mask against orig_ids with dtype-safe casting
+        target_dtype = self.orig_ids.dtype
+        try:
+            if pd.api.types.is_integer_dtype(target_dtype):
+                final_ids_cast = pd.to_numeric(final_ids, errors="coerce").astype("Int64")
+            elif pd.api.types.is_string_dtype(target_dtype) or target_dtype == object:
+                final_ids_cast = final_ids.astype("string")
+            else:
+                final_ids_cast = final_ids.astype(target_dtype)
+            final_ids_cast = final_ids_cast.dropna().drop_duplicates()
+            mask = self.orig_ids.isin(final_ids_cast)
+
+        except Exception:
+            final_ids_cast = final_ids.astype("string").dropna().drop_duplicates()
+            mask = self.orig_ids.astype("string").isin(final_ids_cast)
+
+        final_from_orig = self.orig_gdf.loc[mask].copy()
+
+        # 3) Final layer name
+        self.final_layer = (
+            f"join_fl_final_reaches_{self.identifier}" if self.identifier else "join_fl_final_reaches"
         )
 
-        merged_gdf = merged_gdf.drop_duplicates(subset=["geometry"])
-
-        if self.identifier:
-            self.final_layer = f"join_fl_final_reaches_{self.identifier}"
-        else:
-            self.final_layer = "join_fl_final_reaches"
-
-        self.result = merged_gdf
-
-        merged_gdf.to_file(
+        # 4) Write final layer to GPKG
+        final_from_orig.to_file(
             self.output_final_reach_gpkg,
             layer=self.final_layer,
             driver="GPKG",
             mode="w",
         )
 
+        self.result = final_from_orig
+
     def print_summary(self):
         print(
             f"Saved reconstructed reaches to {self.output_final_reach_gpkg}/{self.final_layer}"
         )
-
-    # # Find downstream segments not in extracted set
-    # def find_disconnected_segments(self):
-    #     valid_mask = pd.notnull(self.nextdown_ids)
-    #     nextdown_valid = self.nextdown_ids[valid_mask]
-
-    #     disconnected_ends = np.unique(
-    #         nextdown_valid[~np.isin(nextdown_valid, self.hydro_ids)]
-    #     )
-    #     disconnected_segments = []
-
-    #     for end_id in disconnected_ends:
-    #         current_id = end_id
-    #         missing_reaches = []
-
-    #         while pd.notnull(current_id):
-    #             match = self.orig_gdf[self.orig_gdf[self.unique_id] == current_id]
-    #             if match.empty:
-    #                 break
-
-    #             if current_id not in self.hydro_ids:
-    #                 missing_reaches.append(current_id)
-
-    #             # Advance downstream
-    #             current_id = match.iloc[0][self.unique_id_nextDown]
-    #             if pd.isnull(current_id) or (current_id in self.hydro_ids):
-    #                 break
-
-    #         if missing_reaches:
-    #             disconnected_segments.append(missing_reaches)
-
-    #     self.missing_ids = [fid for seg in disconnected_segments for fid in seg]
-
-    # # Export missing segments to output_reach_gpkg
-    # def export_missing_reaches(self):
-    #     if self.missing_ids:
-    #         mask = self.orig_gdf[self.unique_id].isin(self.missing_ids)
-    #         self.missing_reaches_gdf = self.orig_gdf[mask].copy()
-    #     else:
-    #         self.missing_reaches_gdf = self.orig_gdf.iloc[0:0].copy()
-
-    #     if self.identifier:
-    #         self.merged_missing_layer = (
-    #             f"join_fl_merged_traced_reaches_{self.identifier}"
-    #         )
-    #     else:
-    #         self.merged_missing_layer = f"join_fl_merged_traced_reaches"
-
-    #     self.missing_reaches_gdf.to_file(
-    #         self.output_reach_gpkg,
-    #         layer=self.merged_missing_layer,
-    #         driver="GPKG",
-    #         mode="w",
-    #     )
-
-    # # Merge with original extracted and write final layer
-    # def merge_and_save_final(self):
-    #     merged_gdf = gpd.GeoDataFrame(
-    #         pd.concat([self.extract_gdf, self.missing_reaches_gdf], ignore_index=True),
-    #         crs=self.extract_gdf.crs,
-    #     )
-    #     merged_gdf = merged_gdf.drop_duplicates(subset=["geometry"])
-
-    #     if self.identifier:
-    #         self.final_layer = f"join_fl_final_reaches_{self.identifier}"
-    #     else:
-    #         self.final_layer = f"join_fl_final_reaches"
-
-    #     self.result = merged_gdf
-
-    #     merged_gdf.to_file(
-    #         self.output_final_reach_gpkg,
-    #         layer=self.final_layer,
-    #         driver="GPKG",
-    #         mode="w",
-    #     )
-
-    # def print_summary(self):
-    #     print(
-    #         f"Saved reconstructed reaches to {self.output_final_reach_gpkg}/{self.final_layer}"
-    #     )

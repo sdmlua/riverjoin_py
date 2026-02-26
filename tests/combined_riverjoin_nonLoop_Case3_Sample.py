@@ -35,25 +35,32 @@ def test_combined_riverjoin():
         join_fl_layer=join_fl_layer,
         target_fl_layer=target_fl_layer,
         boundary=None,
+        
         boundary_layer=None,
         output_clip_layer=None,
         node_output_layer=None,
         identifier=identifier,
+        
         buffer_distance=80,
         # spacing_join_fl=200,   # Spacing between noded points on join flowlines to generate perp lines-->required in initial steps
         perp_line_length=700,  # Length of the perpendicular lines
+        
         # Option 1: Higher priority
         # filter_eqn=None,   # Use the default logic
         filter_eqn=[
             "COLUMNS",
             "(Join_Count >= 2 & order_ >= 2) OR Join_Count >= 5",
         ],  # "COLUMNS" to print the column names
+        
         # Option 2: Lower priority
         # min_join_count=5,   # I added
         # strm_order_field="order_",
         # min_strm_order=2,
+        
         # transfer_attributes=False,
         # node_spacing=400,  # specify spacing in meters; to get attribute to the extracted flowlines
         # node_number = 10 # if spacing is there, node_number should be None
+
+        target_nextdown_field="DSLINKNO",
     )
     print("Combined riverjoin workflow test completed successfully.")

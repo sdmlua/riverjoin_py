@@ -23,7 +23,7 @@ huc_ids = sorted(
 
 total = len(huc_ids)
 
-target_fl = Path("/Volumes/MacOS/UA/Dataset/SWORD/SWORD_v17_gpkg/na_sword_reaches_v17.gpkg")  # Path to target flowlines
+target_fl = Path("/Volumes/MacOS/UA/Dataset/SWORD/SWORD_v17b_gpkg/na_sword_reaches_v17b.gpkg")  # Path to target flowlines
 target_fl_layer = ("reaches")  # Layer name of the target_fl (if GPKG or GDB)
 
 # --- break settings (seconds) ---
@@ -50,11 +50,11 @@ def run_loop():
         join_fl = BASE_HAND / huc_id / "branches" / "0" / "demDerived_reaches_split_filtered_addedAttributes_crosswalked_0.gpkg"  # Path to join flowlines
         join_fl_layer = "demDerived_reaches_split_filtered_addedAttributes_crosswalked_0"  # Layer name of the join_fl (if GPKG or GDB)
         
-        boundary = Path(
-            "./testdata/test_boundary.shp"
-        )  # Path to an explicit boundary polygon for clipping else it uses the bbox of the join flowlines
-        boundary_layer = None  # Layer name inside boundary (if GPKG or GDB) if SHP or kml or json, this can be None
-        output_clip_layer = None  # Layer name for the clipped geopackage, if not provided it defaults to "ClippedFlowlines"
+        # boundary = Path(
+        #     "./testdata/test_boundary.shp"
+        # )  # Path to an explicit boundary polygon for clipping else it uses the bbox of the join flowlines
+        # boundary_layer = None  # Layer name inside boundary (if GPKG or GDB) if SHP or kml or json, this can be None
+        # output_clip_layer = None  # Layer name for the clipped geopackage, if not provided it defaults to "ClippedFlowlines"
         identifier = huc_id  # It is optional=None; it is just for clarity in the output layer names for GPKG, and more important if user wants to investigate multiple runs with different parameters
 
         # Combined test function to run the entire riverjoin workflow
@@ -71,24 +71,37 @@ def run_loop():
             output_clip_layer=None,
             node_output_layer=None,
             identifier=identifier,
+
             buffer_distance=80,
             # spacing_join_fl=200,   # Spacing between noded points on join flowlines to generate perp lines-->required in initial steps
             perp_line_length=700,  # Length of the perpendicular lines
+
             # Option 1: Higher priority
             # filter_eqn=None,   # Use the default logic
             filter_eqn=[
                 "COLUMNS",
                 "(Join_Count >= 2 & order_ > 2) OR Join_Count >= 5",
             ],  # "COLUMNS" to print the column names
+
             # Option 2: Lower priority
             # min_join_count=5,   # I added
             # strm_order_field="order_",
             # min_strm_order=2,
+
             # transfer_attributes=False,
             # node_spacing=400,  # specify spacing in meters; to get attribute to the extracted flowlines
             # node_number = 10 # if spacing is there, node_number should be None
+
+            # run_bifurcation_pass=False,  # Whether to run the bifurcation pass for downstream tracing; it is optional and defaults to True.
+            target_nextdown_field     = "reach_id_dn",
+            # join_fl_reach_width_field = None, # can be None if user doesn't want to use width-based pruning, or if the field is not available in the dataset.
+
+            # # Parameters to prune downstream reaches by width distribution during downstream tracing for bifurcated flowlines.
+            # # Bifurcations are detected automatically; set transfer_attributes=True (by default) to use transferred attributes in the tracing.
+            # width_preview_hops=3, # how many hops downstream to preview the width distribution for setting the width_ratio_threshold
+            width_ratio_threshold=0.8, # Prunes children reaches whose average width is < ratio × largest (default ratio 0.5)
         )
-        print("Combined riverjoin workflow test completed successfully.")
+        print("\nCombined riverjoin workflow test completed successfully.")
 
 def test_combined_riverjoin():
     # this is what pytest will run

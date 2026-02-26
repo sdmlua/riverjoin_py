@@ -14,6 +14,19 @@ FYI- Here target_network word is refer to which flowlines where attribute is com
 another flowline, and join_network is which flowline attribute is going to be transferred
 """
 
+import fiona
+
+def _remove_layer_if_exists(gpkg_path: str, layer: str):   # efficiency improvement
+    if not gpkg_path or not layer:
+        return
+    try:
+        if os.path.exists(gpkg_path):
+            layers = fiona.listlayers(gpkg_path)
+            if layer in layers:
+                fiona.remove(gpkg_path, layer=layer)
+    except Exception:
+        # If remove fails for any reason, we will still try writing with mode="w"/"a"
+        pass
 
 # Generate nodes along flowlines
 class NodeExtractor:
@@ -104,7 +117,7 @@ class NodeExtractor:
         self.write_output(pts)
         mode = "spacing→nodes" if self.spacing is not None else "fixed nodes"
         print(
-            f"Generated and wrote {len(pts)} nodes ({mode}) "
+            f"\nGenerated and wrote {len(pts)} nodes ({mode}) "
             f"to {self.output_final_reach_joined_gpkg}/{self.output_layer}"
         )
         return pts
@@ -187,11 +200,19 @@ class NodeExtractor:
         if out_dir:
             os.makedirs(out_dir, exist_ok=True)
 
+        # pts.to_file(
+        #     filename=self.output_final_reach_joined_gpkg,
+        #     layer=self.output_layer,
+        #     driver="GPKG",
+        # )
+
+        _remove_layer_if_exists(self.output_final_reach_joined_gpkg, self.output_layer)   # efficiency improvement
         pts.to_file(
             filename=self.output_final_reach_joined_gpkg,
             layer=self.output_layer,
             driver="GPKG",
-        )
+            mode="w",   # efficiency improvement
+        )        
 
     # Core generation
     def generate_points(self, lines_proj: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
@@ -278,13 +299,10 @@ class JoinNearestFlowLineAttributes:
             Run the pipeline immediately on construction.
         """
         self.common_id = target_network_unique_id_field
-        self.common_id = target_network_unique_id_field
         self.dedupe_by_common_id = dedupe_by_common_id
         self.project_paths = setup_project.only_paths()
         self.nodes_gpkg = self.project_paths.output_final_reach_joined_gpkg
 
-        if join_network_gpkg:
-            self.join_network_gpkg = join_network_gpkg
         if join_network_gpkg:
             self.join_network_gpkg = join_network_gpkg
         else:
@@ -333,20 +351,47 @@ class JoinNearestFlowLineAttributes:
         self.run()
 
     def run(self) -> gpd.GeoDataFrame:
-        nodes, join_network, target_network = self.load_inputs()
-        join_network = self.align_crs(join_network, nodes)
-        join_network = self.add_reach_length_m(join_network)
+        # nodes, join_network, target_network = self.load_inputs()
+        # join_network = self.align_crs(join_network, nodes)
+        # join_network = self.add_reach_length_m(join_network)
 
-        joined_nodes = self.sjoin_nearest(nodes, join_network)
+        # joined_nodes = self.sjoin_nearest(nodes, join_network)
+        # joined_nodes = self.strip_right_geom(joined_nodes)
+
+        # node_attrs = self.prep_node_attrs(joined_nodes)
+        # if self.dedupe_by_common_id and self.common_id in node_attrs.columns:
+        #     node_attrs = self.dedupe_node_attrs(node_attrs, self.common_id)
+
+        # flowlines_with_attrs = self.merge_back(
+        #     target_network, node_attrs, self.common_id
+        # )
+        # self.write_outputs(joined_nodes, flowlines_with_attrs)
+        # return flowlines_with_attrs
+
+        nodes, join_network, target_network = self.load_inputs()
+
+        # Keep your CRS alignment (still useful)
+        join_network = self.align_crs(join_network, nodes)
+
+        # ---- NEW: project to UTM if needed for distance ops ----
+        nodes_work, join_work, meta = self._project_to_utm_if_geo(nodes, join_network)
+
+        # ---- Compute reach lengths in the WORK CRS (meters) ----
+        join_work["reach_length_for_join"] = join_work.geometry.length
+
+        # ---- Do nearest join in WORK CRS ----
+        joined_nodes = self.sjoin_nearest(nodes_work, join_work)
+
+        # ---- Project joined nodes back for writing/consistency ----
+        joined_nodes = self._project_back_if_needed(joined_nodes, meta)
+
         joined_nodes = self.strip_right_geom(joined_nodes)
 
         node_attrs = self.prep_node_attrs(joined_nodes)
         if self.dedupe_by_common_id and self.common_id in node_attrs.columns:
             node_attrs = self.dedupe_node_attrs(node_attrs, self.common_id)
 
-        flowlines_with_attrs = self.merge_back(
-            target_network, node_attrs, self.common_id
-        )
+        flowlines_with_attrs = self.merge_back(target_network, node_attrs, self.common_id)
         self.write_outputs(joined_nodes, flowlines_with_attrs)
         return flowlines_with_attrs
 
@@ -365,28 +410,30 @@ class JoinNearestFlowLineAttributes:
         self.assert_crs_present(self.join_network, "join flowlines")
         self.assert_crs_present(self.target_network, "target flowlines")
         return self.nodes, self.join_network, self.target_network
-        return self.nodes, self.join_network, self.target_network
 
     def align_crs(
         self, gdf: gpd.GeoDataFrame, reference: gpd.GeoDataFrame
     ) -> gpd.GeoDataFrame:
         return gdf.to_crs(reference.crs) if gdf.crs != reference.crs else gdf
 
-    def add_reach_length_m(self, join_network: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
-        if join_network.empty:
-            join_network["reach_length_for_join"] = []
-            return join_network
-        if self.is_geographic(join_network):
-            utm_epsg = self.guess_utm_epsg(join_network)
-            tmp = join_network.to_crs(epsg=utm_epsg)
-            join_network["reach_length_for_join"] = tmp.geometry.length
-        else:
-            join_network["reach_length_for_join"] = join_network.geometry.length
-        return join_network
+    # def add_reach_length_m(self, join_network: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    #     if join_network.empty:
+    #         join_network["reach_length_for_join"] = []
+    #         return join_network
+    #     if self.is_geographic(join_network):
+    #         utm_epsg = self.guess_utm_epsg(join_network)
+    #         tmp = join_network.to_crs(epsg=utm_epsg)
+    #         join_network["reach_length_for_join"] = tmp.geometry.length
+    #     else:
+    #         join_network["reach_length_for_join"] = join_network.geometry.length
+    #     return join_network
 
     def sjoin_nearest(
         self, nodes: gpd.GeoDataFrame, join_network: gpd.GeoDataFrame
     ) -> gpd.GeoDataFrame:
+        # print(f"[sjoin_nearest] nodes CRS: {nodes.crs}")
+        # print(f"[sjoin_nearest] join_network CRS: {join_network.crs}")
+
         return gpd.sjoin_nearest(
             nodes, join_network, how="left", distance_col="dist_to_line"
         )
@@ -414,16 +461,32 @@ class JoinNearestFlowLineAttributes:
     ) -> None:
         os.makedirs(os.path.dirname(self.output_gpkg), exist_ok=True)
 
+        # joined_nodes.to_file(
+        #     filename=self.output_gpkg,
+        #     layer=self.output_nodes_layer,
+        #     driver="GPKG",
+        # )
+
+        # flowlines_with_attrs.to_file(
+        #     filename=self.output_gpkg,
+        #     layer=self.output_flowlines_layer,
+        #     driver="GPKG",
+        # )
+
+        _remove_layer_if_exists(self.output_gpkg, self.output_nodes_layer)   # efficiency improvement
         joined_nodes.to_file(
             filename=self.output_gpkg,
             layer=self.output_nodes_layer,
             driver="GPKG",
+            mode="w",   # efficiency improvement
         )
 
+        _remove_layer_if_exists(self.output_gpkg, self.output_flowlines_layer)   # efficiency improvement
         flowlines_with_attrs.to_file(
             filename=self.output_gpkg,
             layer=self.output_flowlines_layer,
             driver="GPKG",
+            mode="w",   # efficiency improvement
         )
 
         csv_dir = os.path.join(
@@ -435,14 +498,8 @@ class JoinNearestFlowLineAttributes:
             csv_path, index=False
         )
 
-        print(
-            f"Wrote {len(joined_nodes)} nodes to {self.output_gpkg}/{self.output_nodes_layer}"
-            f"Wrote {len(joined_nodes)} nodes to {self.output_gpkg}/{self.output_nodes_layer}"
-        )
-        print(
-            f"Wrote {len(flowlines_with_attrs)} flowlines to {self.output_gpkg}/{self.output_flowlines_layer}"
-            f"Wrote {len(flowlines_with_attrs)} flowlines to {self.output_gpkg}/{self.output_flowlines_layer}"
-        )
+        print(f"Wrote {len(joined_nodes)} nodes to {self.output_gpkg}/{self.output_nodes_layer}")
+        print(f"Wrote {len(flowlines_with_attrs)} flowlines to {self.output_gpkg}/{self.output_flowlines_layer}")
         print(f"→ Wrote CSV of flowlines attributes to {csv_path}")
 
     @staticmethod
@@ -463,6 +520,43 @@ class JoinNearestFlowLineAttributes:
         midx, midy = (minx + maxx) / 2.0, (miny + maxy) / 2.0
         zone = int((midx + 180) // 6) + 1
         return (32600 if midy >= 0 else 32700) + zone
+    
+    # I added on 02/24/2026
+    def _project_to_utm_if_geo(
+        self,
+        nodes: gpd.GeoDataFrame,
+        join_network: gpd.GeoDataFrame,
+    ):
+        """
+        If nodes CRS is geographic (lon/lat), project BOTH nodes and join_network
+        to a suitable UTM (meters) for distance-based ops (sjoin_nearest, lengths).
+        Returns: nodes_work, join_work, meta dict for projecting back.
+        """
+        meta = {"projected": False, "orig_crs": nodes.crs}
+
+        # Only need this for distance-based work
+        if not self.is_geographic(nodes):
+            return nodes, join_network, meta
+
+        # Pick a UTM zone using the bounds (nodes are a good reference)
+        utm_epsg = self.guess_utm_epsg(nodes)
+        nodes_work = nodes.to_crs(epsg=utm_epsg)
+
+        # Ensure join_network is in the same CRS as nodes_work
+        join_work = join_network.to_crs(epsg=utm_epsg) if join_network.crs != nodes_work.crs else join_network
+
+        meta["projected"] = True
+        meta["utm_epsg"] = utm_epsg
+        return nodes_work, join_work, meta
+
+
+    def _project_back_if_needed(self, gdf: gpd.GeoDataFrame, meta: dict) -> gpd.GeoDataFrame:
+        """
+        Project back to the original CRS of nodes (so outputs match the rest of the workflow).
+        """
+        if meta.get("projected") and meta.get("orig_crs") is not None and gdf.crs != meta["orig_crs"]:
+            return gdf.to_crs(meta["orig_crs"])
+        return gdf
 
 
 # Transfer the single attribute based on counts of joined flowlines
@@ -495,11 +589,11 @@ class AggregateJoinedFlowlines:
             str
         ] = None,  # Same as "JoinNearestFlowLineAttributes" module if used something unique
         output_aggregated_layer: Optional[str] = None,
-        overwrite_gpkg: bool = True,
+        # overwrite_gpkg: bool = True,
     ) -> None:
         self.target_network_unique_id_field = target_network_unique_id_field
         self.join_network_unique_id_field = join_network_unique_id_field
-        self.overwrite_gpkg = overwrite_gpkg
+        # self.overwrite_gpkg = overwrite_gpkg
 
         self.project_paths = setup_project.only_paths()
         self.joined_output_gpkg = self.project_paths.output_final_reach_joined_gpkg
@@ -590,12 +684,19 @@ class AggregateJoinedFlowlines:
         os.makedirs(os.path.dirname(self.joined_output_gpkg), exist_ok=True)
 
         # GeoPackage write mode: 'w' to overwrite whole file, else append.
-        mode = "w" if self.overwrite_gpkg else "a"
+        # mode = "w" if self.overwrite_gpkg else "a"
+        # aggregated.to_file(
+        #     filename=self.joined_output_gpkg,
+        #     layer=self.output_aggregated_layer,
+        #     driver="GPKG",
+        #     mode=mode,
+        # )
+        _remove_layer_if_exists(self.joined_output_gpkg, self.output_aggregated_layer)   # efficiency improvement
         aggregated.to_file(
             filename=self.joined_output_gpkg,
             layer=self.output_aggregated_layer,
             driver="GPKG",
-            mode=mode,
+            mode="w",   # efficiency improvement
         )
         print(
             f"Aggregated {len(aggregated)} unique records "

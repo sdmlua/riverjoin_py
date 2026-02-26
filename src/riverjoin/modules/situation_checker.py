@@ -11,7 +11,6 @@ class check_situation:
     - Compares extracted and traced flowlines
     - Identifies if:
         • No intersection (zero extracted)
-        • All reaches were already extracted (traced == extracted)
         • More flowlines need to be traced upstream
     Optionally writes final GeoPackage in "all_extracted" case.
     """
