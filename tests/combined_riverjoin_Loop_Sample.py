@@ -66,6 +66,7 @@ def run_loop():
             target_reach_unique_id_field="reach_id",
             join_fl_layer=join_fl_layer,
             target_fl_layer=target_fl_layer,
+
             boundary=None,
             boundary_layer=None,
             output_clip_layer=None,
@@ -92,12 +93,15 @@ def run_loop():
             # node_spacing=400,  # specify spacing in meters; to get attribute to the extracted flowlines
             # node_number = 10 # if spacing is there, node_number should be None
 
-            # run_bifurcation_pass=False,  # Whether to run the bifurcation pass for downstream tracing; it is optional and defaults to True.
-            target_nextdown_field     = "reach_id_dn",
-            # join_fl_reach_width_field = None, # can be None if user doesn't want to use width-based pruning, or if the field is not available in the dataset.
+            # Bifurcations are detected automatically; set transfer_attributes=True (by default) to use transferred attributes in the tracing.
+            # run_bifurcation_pass      = False,  # Whether to run the bifurcation pass for downstream tracing; it is optional and defaults to True.
+            target_nextdown_field       = "reach_id_dn",
+            # join_fl_reach_width_field = None, # can be None if you don't want to use width-based pruning, or if this field is not available in the dataset.
+                                                # Using a reach-width field is recommended. If unavailable, you can use a substitute field,
+                                                # which can represent reaches size (at bifurcations), such as DSContArea in GEOGLOWS (total upstream drainage area)
+                                                # or uparea in MERIT-Basins (upstream drainage basin area in km2).
 
             # # Parameters to prune downstream reaches by width distribution during downstream tracing for bifurcated flowlines.
-            # # Bifurcations are detected automatically; set transfer_attributes=True (by default) to use transferred attributes in the tracing.
             # width_preview_hops=3, # how many hops downstream to preview the width distribution for setting the width_ratio_threshold
             width_ratio_threshold=0.8, # Prunes children reaches whose average width is < ratio × largest (default ratio 0.5)
         )
