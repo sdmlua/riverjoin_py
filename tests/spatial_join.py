@@ -2,12 +2,8 @@ import riverjoin_py as rj
 from pathlib import Path
 
 # Defining the flowlines path for the testing
-join_fl = Path(
-    "./testdata/streams_715.gpkg"
-)  # Path to join flowlines
-target_fl = Path(
-    "./testdata/SWORDv16_flowlines.gpkg"
-)  # Path to target flowlines
+join_fl = Path("./testdata/streams_715.gpkg")  # Path to join flowlines
+target_fl = Path("./testdata/SWORDv16_flowlines.gpkg")  # Path to target flowlines
 join_fl_layer = "streams_715"  # Layer name of the join_fl (if GPKG or GDB)
 target_fl_layer = (
     "global_sword_reaches_v16_OID32"  # Layer name of the target_fl (if GPKG or GDB)
@@ -85,7 +81,7 @@ def test_clean_perpendicular_lines():
     print("Perpendicular lines cleaned successfully.")
 
 
-#View the fields of the flowline dataset to decide how you want to set the parameters for the next steps
+# View the fields of the flowline dataset to decide how you want to set the parameters for the next steps
 def test_view_flowline_fields():
     rj.FlowlineFieldViewer(
         flowline=join_fl,
@@ -93,6 +89,7 @@ def test_view_flowline_fields():
         # show_types=True,  # If True, print column names with data types
         limit=5,  # Number of sample rows to preview
     )
+
 
 # Step 4: 4.4  - Perform the spatial join between the original flowlines and the remaining perpendicular lines
 """

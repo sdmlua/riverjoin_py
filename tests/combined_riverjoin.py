@@ -4,12 +4,8 @@ import riverjoin as rj
 from pathlib import Path
 
 # Defining the flowlines path for the testing
-join_fl = Path(
-    "./testdata/streams_715.gpkg"
-)  # Path to join flowlines
-target_fl = Path(
-    "./testdata/SWORDv16_flowlines.gpkg"
-)  # Path to target flowlines
+join_fl = Path("./testdata/streams_715.gpkg")  # Path to join flowlines
+target_fl = Path("./testdata/SWORDv16_flowlines.gpkg")  # Path to target flowlines
 join_fl_layer = "streams_715"  # Layer name of the join_fl (if GPKG or GDB)
 target_fl_layer = (
     "global_sword_reaches_v16_OID32"  # Layer name of the target_fl (if GPKG or GDB)
@@ -21,6 +17,7 @@ boundary = Path(
 boundary_layer = None  # Layer name inside boundary (if GPKG or GDB) if SHP or kml or json, this can be None
 output_clip_layer = None  # Layer name for the clipped geopackage, if not provided it defaults to "ClippedFlowlines"
 identifier = "test_run"  # It is optional=None; it is just for clarity in the output layer names for GPKG, and more important if user wants to investigate multiple runs with different parameters
+
 
 # Combined test function to run the entire riverjoin workflow
 def test_combined_riverjoin():

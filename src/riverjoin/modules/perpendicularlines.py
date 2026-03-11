@@ -825,9 +825,11 @@ class merge_and_drop_duplicates:
     def merge(self):
 
         # 1) Align CRS
-        if (self.gdf_traced.crs is not None 
-            and self.gdf_intersected.crs is not None 
-            and self.gdf_traced.crs != self.gdf_intersected.crs):
+        if (
+            self.gdf_traced.crs is not None
+            and self.gdf_intersected.crs is not None
+            and self.gdf_traced.crs != self.gdf_intersected.crs
+        ):
             self.gdf_intersected = self.gdf_intersected.to_crs(self.gdf_traced.crs)
 
         self.merged_gdf = gpd.GeoDataFrame(
@@ -1047,7 +1049,7 @@ class ReconstructDisconnectedSegments:
         #     pd.concat([self.extract_gdf, self.missing_reaches_gdf], ignore_index=True),
         #     crs=self.extract_gdf.crs,
         # )
-        
+
         # merged_gdf = merged_gdf.drop_duplicates(subset=["geometry"])
 
         # if self.identifier:
@@ -1065,16 +1067,25 @@ class ReconstructDisconnectedSegments:
         # )
 
         # 1) IDs to keep (no need to build merged_gdf)
-        final_ids = pd.concat(
-            [self.extract_gdf[self.unique_id], self.missing_reaches_gdf[self.unique_id]],
-            ignore_index=True
-        ).dropna().drop_duplicates()
+        final_ids = (
+            pd.concat(
+                [
+                    self.extract_gdf[self.unique_id],
+                    self.missing_reaches_gdf[self.unique_id],
+                ],
+                ignore_index=True,
+            )
+            .dropna()
+            .drop_duplicates()
+        )
 
         # 2) Build mask against orig_ids with dtype-safe casting
         target_dtype = self.orig_ids.dtype
         try:
             if pd.api.types.is_integer_dtype(target_dtype):
-                final_ids_cast = pd.to_numeric(final_ids, errors="coerce").astype("Int64")
+                final_ids_cast = pd.to_numeric(final_ids, errors="coerce").astype(
+                    "Int64"
+                )
             elif pd.api.types.is_string_dtype(target_dtype) or target_dtype == object:
                 final_ids_cast = final_ids.astype("string")
             else:
@@ -1090,7 +1101,9 @@ class ReconstructDisconnectedSegments:
 
         # 3) Final layer name
         self.final_layer = (
-            f"join_fl_final_reaches_{self.identifier}" if self.identifier else "join_fl_final_reaches"
+            f"join_fl_final_reaches_{self.identifier}"
+            if self.identifier
+            else "join_fl_final_reaches"
         )
 
         # 4) Write final layer to GPKG

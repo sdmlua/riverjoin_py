@@ -1,4 +1,3 @@
-# riverjoin/modules/bifurcation_detector.py
 import geopandas as gpd
 import pandas as pd
 import re
@@ -6,16 +5,19 @@ from typing import Optional
 
 _SPLIT_RE = re.compile(r"[,\s;|]+")
 
+
 def _split_tokens(val) -> list[str]:
     if pd.isna(val):
         return []
     s = str(val).strip()
     return [t for t in _SPLIT_RE.split(s) if t]
 
+
 class BifurcationDetector:
     """
     Checks if a flowline layer has any bifurcations based on a multi-valued nextDown field.
     """
+
     def __init__(
         self,
         gpkg_path: str,
@@ -26,8 +28,11 @@ class BifurcationDetector:
         self.layer = layer
         self.unique_id_nextDown = unique_id_nextDown
 
-        self.gdf = gpd.read_file(self.gpkg_path, layer=self.layer) if self.layer \
-                   else gpd.read_file(self.gpkg_path)
+        self.gdf = (
+            gpd.read_file(self.gpkg_path, layer=self.layer)
+            if self.layer
+            else gpd.read_file(self.gpkg_path)
+        )
 
         # Normalize to string so splitting is reliable
         self.nextdown_series = self.gdf[self.unique_id_nextDown].astype("string")

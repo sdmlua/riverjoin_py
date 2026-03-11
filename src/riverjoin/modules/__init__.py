@@ -14,6 +14,9 @@ from riverjoin.modules.perpendicularlines import (
     merge_and_drop_duplicates,
     ReconstructDisconnectedSegments,
 )
+from riverjoin.modules.traced_downstream_trace_bifurcation import (
+    ReconstructDisconnectedBifurcation,
+)
 from riverjoin.modules.interactive_map import VizualizeOutputInteractively
 from riverjoin.modules.compare_linelength import compare_linelength
 from riverjoin.modules.attribute_transfer import (
@@ -21,7 +24,6 @@ from riverjoin.modules.attribute_transfer import (
     JoinNearestFlowLineAttributes,
     AggregateJoinedFlowlines,
 )
-
 
 # utilities
 from riverjoin.utilis import FlowlineFieldViewer
@@ -44,4 +46,5 @@ __all__ = [
     "JoinNearestFlowLineAttributes",
     "AggregateJoinedFlowlines",
     "FlowlineFieldViewer",
+    "ReconstructDisconnectedBifurcation",
 ]

@@ -16,7 +16,8 @@ another flowline, and join_network is which flowline attribute is going to be tr
 
 import fiona
 
-def _remove_layer_if_exists(gpkg_path: str, layer: str):   # efficiency improvement
+
+def _remove_layer_if_exists(gpkg_path: str, layer: str):  # efficiency improvement
     if not gpkg_path or not layer:
         return
     try:
@@ -27,6 +28,7 @@ def _remove_layer_if_exists(gpkg_path: str, layer: str):   # efficiency improvem
     except Exception:
         # If remove fails for any reason, we will still try writing with mode="w"/"a"
         pass
+
 
 # Generate nodes along flowlines
 class NodeExtractor:
@@ -206,13 +208,15 @@ class NodeExtractor:
         #     driver="GPKG",
         # )
 
-        _remove_layer_if_exists(self.output_final_reach_joined_gpkg, self.output_layer)   # efficiency improvement
+        _remove_layer_if_exists(
+            self.output_final_reach_joined_gpkg, self.output_layer
+        )  # efficiency improvement
         pts.to_file(
             filename=self.output_final_reach_joined_gpkg,
             layer=self.output_layer,
             driver="GPKG",
-            mode="w",   # efficiency improvement
-        )        
+            mode="w",  # efficiency improvement
+        )
 
     # Core generation
     def generate_points(self, lines_proj: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
@@ -391,7 +395,9 @@ class JoinNearestFlowLineAttributes:
         if self.dedupe_by_common_id and self.common_id in node_attrs.columns:
             node_attrs = self.dedupe_node_attrs(node_attrs, self.common_id)
 
-        flowlines_with_attrs = self.merge_back(target_network, node_attrs, self.common_id)
+        flowlines_with_attrs = self.merge_back(
+            target_network, node_attrs, self.common_id
+        )
         self.write_outputs(joined_nodes, flowlines_with_attrs)
         return flowlines_with_attrs
 
@@ -473,20 +479,24 @@ class JoinNearestFlowLineAttributes:
         #     driver="GPKG",
         # )
 
-        _remove_layer_if_exists(self.output_gpkg, self.output_nodes_layer)   # efficiency improvement
+        _remove_layer_if_exists(
+            self.output_gpkg, self.output_nodes_layer
+        )  # efficiency improvement
         joined_nodes.to_file(
             filename=self.output_gpkg,
             layer=self.output_nodes_layer,
             driver="GPKG",
-            mode="w",   # efficiency improvement
+            mode="w",  # efficiency improvement
         )
 
-        _remove_layer_if_exists(self.output_gpkg, self.output_flowlines_layer)   # efficiency improvement
+        _remove_layer_if_exists(
+            self.output_gpkg, self.output_flowlines_layer
+        )  # efficiency improvement
         flowlines_with_attrs.to_file(
             filename=self.output_gpkg,
             layer=self.output_flowlines_layer,
             driver="GPKG",
-            mode="w",   # efficiency improvement
+            mode="w",  # efficiency improvement
         )
 
         csv_dir = os.path.join(
@@ -498,8 +508,12 @@ class JoinNearestFlowLineAttributes:
             csv_path, index=False
         )
 
-        print(f"Wrote {len(joined_nodes)} nodes to {self.output_gpkg}/{self.output_nodes_layer}")
-        print(f"Wrote {len(flowlines_with_attrs)} flowlines to {self.output_gpkg}/{self.output_flowlines_layer}")
+        print(
+            f"Wrote {len(joined_nodes)} nodes to {self.output_gpkg}/{self.output_nodes_layer}"
+        )
+        print(
+            f"Wrote {len(flowlines_with_attrs)} flowlines to {self.output_gpkg}/{self.output_flowlines_layer}"
+        )
         print(f"→ Wrote CSV of flowlines attributes to {csv_path}")
 
     @staticmethod
@@ -520,7 +534,7 @@ class JoinNearestFlowLineAttributes:
         midx, midy = (minx + maxx) / 2.0, (miny + maxy) / 2.0
         zone = int((midx + 180) // 6) + 1
         return (32600 if midy >= 0 else 32700) + zone
-    
+
     # I added on 02/24/2026
     def _project_to_utm_if_geo(
         self,
@@ -543,18 +557,27 @@ class JoinNearestFlowLineAttributes:
         nodes_work = nodes.to_crs(epsg=utm_epsg)
 
         # Ensure join_network is in the same CRS as nodes_work
-        join_work = join_network.to_crs(epsg=utm_epsg) if join_network.crs != nodes_work.crs else join_network
+        join_work = (
+            join_network.to_crs(epsg=utm_epsg)
+            if join_network.crs != nodes_work.crs
+            else join_network
+        )
 
         meta["projected"] = True
         meta["utm_epsg"] = utm_epsg
         return nodes_work, join_work, meta
 
-
-    def _project_back_if_needed(self, gdf: gpd.GeoDataFrame, meta: dict) -> gpd.GeoDataFrame:
+    def _project_back_if_needed(
+        self, gdf: gpd.GeoDataFrame, meta: dict
+    ) -> gpd.GeoDataFrame:
         """
         Project back to the original CRS of nodes (so outputs match the rest of the workflow).
         """
-        if meta.get("projected") and meta.get("orig_crs") is not None and gdf.crs != meta["orig_crs"]:
+        if (
+            meta.get("projected")
+            and meta.get("orig_crs") is not None
+            and gdf.crs != meta["orig_crs"]
+        ):
             return gdf.to_crs(meta["orig_crs"])
         return gdf
 
@@ -691,12 +714,14 @@ class AggregateJoinedFlowlines:
         #     driver="GPKG",
         #     mode=mode,
         # )
-        _remove_layer_if_exists(self.joined_output_gpkg, self.output_aggregated_layer)   # efficiency improvement
+        _remove_layer_if_exists(
+            self.joined_output_gpkg, self.output_aggregated_layer
+        )  # efficiency improvement
         aggregated.to_file(
             filename=self.joined_output_gpkg,
             layer=self.output_aggregated_layer,
             driver="GPKG",
-            mode="w",   # efficiency improvement
+            mode="w",  # efficiency improvement
         )
         print(
             f"Aggregated {len(aggregated)} unique records "

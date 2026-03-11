@@ -32,7 +32,10 @@ from riverjoin.modules.attribute_transfer import (
 )
 
 from riverjoin.modules.bifurcation_detector import BifurcationDetector
-from riverjoin.modules.traced_downstream_trace_bifurcation import ReconstructDisconnectedBifurcation
+from riverjoin.modules.traced_downstream_trace_bifurcation import (
+    ReconstructDisconnectedBifurcation,
+)
+
 
 # Combined workflow
 class run_riverjoin:
@@ -54,14 +57,15 @@ class run_riverjoin:
         unique_id: str,
         unique_id_nextDown: str,
         target_reach_unique_id_field: str,
-        target_nextdown_field: str,    
-        join_fl_reach_width_field: Optional[str] = None, # Required if run_bifurcation_pass=True
+        target_nextdown_field: str,
+        join_fl_reach_width_field: Optional[
+            str
+        ] = None,  # Required if run_bifurcation_pass=True
         join_fl_layer: Optional[str] = None,
         target_fl_layer: Optional[str] = None,
         boundary: Optional[str] = None,
         boundary_layer: Optional[str] = None,
         output_clip_layer: Optional[str] = None,
-
         node_output_layer: Optional[str] = None,
         strm_order_field: Optional[str] = None,
         filter_eqn: Optional[Union[str, List[str]]] = None,
@@ -73,11 +77,9 @@ class run_riverjoin:
         perp_line_length: float = 600,
         min_join_count: int = 5,
         min_strm_order: int = 2,
-
         run_bifurcation_pass: bool = True,
         width_preview_hops: int = 3,
         width_ratio_threshold: float = 0.5,
-
         identifier: Optional[str] = None,
     ):
         self.join_fl = join_fl
@@ -231,12 +233,12 @@ class run_riverjoin:
                     identifier=self.identifier,
                 )
 
-            # >>> New: conditional bifurcation pass (detect → reconstruct → compare → re-transfer)
+            # Conditional bifurcation pass (detect --> reconstruct --> compare --> re-transfer)
             if self.run_bifurcation_pass:
                 self._run_bifurcation_pass()
             else:
                 print("\nBifurcation pass disabled (run_bifurcation_pass=False).")
-            
+
         else:
             id_msg = f" for {self.identifier}" if self.identifier is not None else ""
             print(f"Terminating further processing as '{cs.situation}'{id_msg}.")
@@ -251,7 +253,7 @@ class run_riverjoin:
         if not self.run_bifurcation_pass:
             return
 
-        # 1) Detect bifurcations on the *join* network (the source you trace on)
+        # Detect bifurcations on the *join* network (the source you trace on)
         detector = BifurcationDetector(
             gpkg_path=self.join_fl,
             unique_id_nextDown=self.unique_id_nextDown,
@@ -261,19 +263,23 @@ class run_riverjoin:
             print("\nNo bifurcations detected; skipping bifurcation reconstruction.")
             return
 
-        print(f"\nDetected {detector.count_bifurcations()} bifurcation rows → running reconstruction…")
+        print(
+            f"\nDetected {detector.count_bifurcations()} bifurcation rows → running reconstruction…"
+        )
 
         if not self.transfer_attributes:
-            print("Skipping bifurcation reach extraction (set transfer_attributes=True; requires the transferred-attributes layer).")
+            print(
+                "Skipping bifurcation reach extraction (set transfer_attributes=True; requires the transferred-attributes layer)."
+            )
             return
 
-        # 2) Reconstruct with your new class (writes updated final layer)
+        # Reconstruct with new class
         ReconstructDisconnectedBifurcation(
             unique_id=self.unique_id,
             unique_id_nextDown=self.unique_id_nextDown,
             join_fl=self.join_fl,
             target_nextdown_field=self.target_nextdown_field,
-            join_fl_reach_width_field=self.join_fl_reach_width_field, # can be None if user doesn't want to use width-based pruning, or if the field is not available in the dataset.
+            join_fl_reach_width_field=self.join_fl_reach_width_field,  # can be None if user doesn't want to use width-based pruning, or if the field is not available in the dataset.
             width_preview_hops=self.width_preview_hops,
             width_ratio_threshold=self.width_ratio_threshold,
             join_fl_layer=self.join_fl_layer,
@@ -289,7 +295,7 @@ class run_riverjoin:
             output_layer=self.output_clip_layer,
         )
 
-        # 4) Re-run attribute transfer against the UPDATED final layer
+        # Re-run attribute transfer against the UPDATED final layer
         if self.transfer_attributes:
             NodeExtractor(
                 target_network_unique_id_field=self.unique_id,
@@ -309,5 +315,4 @@ class run_riverjoin:
                 identifier=self.identifier,
             )
 
-        print("Bifurcation pass complete (reconstruction + re-transfer).")
-
+        print("Bifurcation pass complete (reconstruction and re-transfer).")

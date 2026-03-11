@@ -1,9 +1,9 @@
 [project]
 name = "riverjoin"
-version = "0.1.0"
+version = "0.1.10"
 description = "This is a river join implementation in Python."
 authors = [
-  { name = "Supath Dhital", email = "sdhital@crimson.ua.edu" },
+  { name = "Supath Dhital", email = "sdhital@ua.edu" },
   { name = "Yixian Chen", email = "ychen223@ua.edu" }
 ]
 readme = "README.md"
