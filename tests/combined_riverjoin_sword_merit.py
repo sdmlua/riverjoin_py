@@ -4,10 +4,10 @@ from pathlib import Path
 
 # Defining the flowlines path for the testing
 join_fl = Path(
-    "../MERIT-Hydro_v07_Basins_v01_bugfix1/pfaf_level_02/riv_pfaf_77_MERIT_Hydro_v07_Basins_v01_bugfix1.shp"
+    "../MERIT-Hydro_v07_Basins_v01_bugfix1/MERIT-Hydro_v07_Basins_v01_bugfix1_Flowline/riv_pfaf_77_MERIT_Hydro_v07_Basins_v01_bugfix1.shp"
 )  # Path to join flowlines
 target_fl = Path(
-    "../SWORD/SWORD_v17_gpkg/na_sword_reaches_v17.gpkg"
+    "../SWORD/SWORD_v17b_gpkg/na_sword_reaches_v17b.gpkg"
 )  # Path to target flowlines
 # join_fl_layer = "riv_pfaf_77_MERIT_Hydro_v07_Basins_v01.shp"  # Layer name of the join_fl (if GPKG or GDB)
 target_fl_layer = "reaches"  # Layer name of the target_fl (if GPKG or GDB)
@@ -51,6 +51,6 @@ def test_combined_riverjoin():
         # transfer_attributes=False,
         # node_spacing=400,  # specify spacing in meters; to get attribute to the extracted flowlines
         # node_number = 10 # if spacing is there, node_number should be None
-        target_nextdown_field="reach_id_dn",
+        target_nextdown_field="rch_id_dn",
     )
     print("Combined riverjoin workflow test completed successfully.")

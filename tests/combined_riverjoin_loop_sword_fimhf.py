@@ -92,7 +92,7 @@ def run_loop():
             # node_number = 10 # if spacing is there, node_number should be None
             # Bifurcations are detected automatically; set transfer_attributes=True (by default) to use transferred attributes in the tracing.
             # run_bifurcation_pass      = False,  # Whether to run the bifurcation pass for downstream tracing; it is optional and defaults to True.
-            target_nextdown_field="reach_id_dn",
+            target_nextdown_field="rch_id_dn",
             # join_fl_reach_width_field = None, # can be None if you don't want to use width-based pruning, or if this field is not available in the dataset.
             # Using a reach-width field is recommended. If unavailable, you can use a substitute field,
             # which can represent reaches size (at bifurcations), such as DSContArea in GEOGLOWS (total upstream drainage area)

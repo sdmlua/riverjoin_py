@@ -2,7 +2,7 @@
 import riverjoin as rj
 from pathlib import Path
 
-vpu_id = 209  # VPU ID for the testing
+vpu_id = 715  # VPU ID for the testing
 
 # Defining the flowlines path for the testing
 join_fl = Path(
@@ -21,7 +21,7 @@ boundary = Path(
 )  # Path to an explicit boundary polygon for clipping else it uses the bbox of the join flowlines
 boundary_layer = None  # Layer name inside boundary (if GPKG or GDB) if SHP or kml or json, this can be None
 output_clip_layer = None  # Layer name for the clipped geopackage, if not provided it defaults to "ClippedFlowlines"
-identifier = f"geoglows_{vpu_id}_sword"  # It is optional=None; it is just for clarity in the output layer names for GPKG, and more important if user wants to investigate multiple runs with different parameters
+identifier = f"geoglows_{vpu_id}_sword_20nodes"  # It is optional=None; it is just for clarity in the output layer names for GPKG, and more important if user wants to investigate multiple runs with different parameters
 
 
 # Combined test function to run the entire riverjoin workflow
@@ -54,7 +54,7 @@ def test_combined_riverjoin():
         # min_strm_order=2,
         # transfer_attributes=False,
         # node_spacing=400,  # specify spacing in meters; to get attribute to the extracted flowlines
-        # node_number = 10 # if spacing is there, node_number should be None
-        target_nextdown_field="reach_id_dn",
+        node_number = 20, # if spacing is there, node_number should be None
+        target_nextdown_field="rch_id_dn",
     )
     print("Combined riverjoin workflow test completed successfully.")

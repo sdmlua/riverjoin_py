@@ -70,6 +70,7 @@ class create_nodes:
         if orig_crs.is_geographic:
             minx, miny, maxx, maxy = gdf.total_bounds
             midx, midy = (minx + maxx) / 2, (miny + maxy) / 2
+            midx = ((midx + 180) % 360) - 180   # normalize 0-360 / >180 to -180..180
             zone = int((midx + 180) // 6) + 1
             epsg_utm = 32600 + zone if midy >= 0 else 32700 + zone
             return gdf.to_crs(epsg=epsg_utm)

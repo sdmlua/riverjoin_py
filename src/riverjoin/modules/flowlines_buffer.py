@@ -68,6 +68,7 @@ class StreamNetworkExtractor:
         if not self.clipped_fl_gdf.crs or not self.clipped_fl_gdf.crs.is_projected:
             minx, miny, maxx, maxy = self.clipped_fl_gdf.total_bounds
             midx, midy = (minx + maxx) / 2, (miny + maxy) / 2
+            midx = ((midx + 180) % 360) - 180   # normalize 0-360 / >180 to -180..180
             zone = int((midx + 180) // 6) + 1
             epsg_utm = 32600 + zone if midy >= 0 else 32700 + zone
             self.clipped_fl_gdf = self.clipped_fl_gdf.to_crs(epsg=epsg_utm)

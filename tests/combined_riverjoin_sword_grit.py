@@ -23,15 +23,39 @@ boundary = Path(
 )  # Path to an explicit boundary polygon for clipping else it uses the bbox of the join flowlines
 boundary_layer = None  # Layer name inside boundary (if GPKG or GDB) if SHP or kml or json, this can be None
 output_clip_layer = None  # Layer name for the clipped geopackage, if not provided it defaults to "ClippedFlowlines"
-identifier = f"grit_{vpu_id}_sword"  # It is optional=None; it is just for clarity in the output layer names for GPKG, and more important if user wants to investigate multiple runs with different parameters
+identifier_base = f"grit_{vpu_id}_sword_buffer150_perplg1000"  # It is optional=None; it is just for clarity in the output layer names for GPKG, and more important if user wants to investigate multiple runs with different parameters. The scenario-specific suffix is appended below.
 
 # Field names
 unique_id = "global_id"
 unique_id_nextDown = "downstream_line_ids"
 target_reach_unique_id_field = "reach_id"
-target_nextdown_field = "reach_id_dn"
-join_fl_reach_width_field = None  # "grwl_width_median"
 
+# ---------------------------------------------------------------------------
+# Two run scenarios — toggle the three settings (target field, width field,
+# and keep_extracted_siblings) as a group:
+#
+#   Scenario 1 — keep ALL siblings, no width filtering:
+#       target_nextdown_field     = None                 (irrelevant when keep=True)
+#       join_fl_reach_width_field = None                 (width pruning OFF)
+#       keep_extracted_siblings   = True                 (skip rule bypassed)
+#
+#   Scenario 2 — match target flowlines, width-aware:
+#       target_nextdown_field     = "rch_id_dn"          (valid -> detect bifurcation)
+#       join_fl_reach_width_field = "grwl_width_median"  (valid -> width pruning ON)
+#       keep_extracted_siblings   = False                (apply target-based skip rule)
+# ---------------------------------------------------------------------------
+
+# --- Scenario 1 (uncomment this block if commenting out Scenario 2 below) ---
+# target_nextdown_field     = None # "rch_id_dn"
+# join_fl_reach_width_field = None # "grwl_width_median"
+# keep_extracted_siblings   = True
+# identifier                = f"{identifier_base}_no_tgt_nxtdn_width_field"
+
+# --- Scenario 2 (uncomment this block if commenting out Scenario 1 above) ---
+target_nextdown_field     = "rch_id_dn"
+join_fl_reach_width_field = "grwl_width_median"
+keep_extracted_siblings   = False
+identifier                = f"{identifier_base}_with_tgt_nxtdn_width_field"
 
 # Combined test function to run the entire riverjoin workflow
 def test_combined_riverjoin():
@@ -73,6 +97,7 @@ def test_combined_riverjoin():
         # or uparea in MERIT-Basins (upstream drainage basin area in km2).
         # # Bifurcations are detected automatically; set transfer_attributes=True (by default) to use transferred attributes in the tracing.
         # width_preview_hops=3, # how many hops downstream to preview the width distribution for setting the width_ratio_threshold
-        width_ratio_threshold=0.8,  # Prunes children reaches whose average width is < ratio × largest (default ratio 0.5)
+        width_ratio_threshold=0.8, # Prunes children reaches whose average width is < ratio × largest (default ratio 0.5). Only effective in Scenario 2 (width field set).
+        keep_extracted_siblings=keep_extracted_siblings, # True (Scenario 1): keep every unextracted sibling; False (Scenario 2): apply target-based skip rule.
     )
     print("\nCombined riverjoin workflow test completed successfully.")
