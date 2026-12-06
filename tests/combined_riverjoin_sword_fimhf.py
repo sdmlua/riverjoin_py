@@ -7,7 +7,7 @@ join_fl = Path(
     "../hand_fim_4_8_6_1/03020201/branches/0/demDerived_reaches_split_filtered_addedAttributes_crosswalked_0.gpkg"
 )  # Path to join flowlines
 target_fl = Path(
-    "../SWORD/SWORD_v17_gpkg/na_sword_reaches_v17.gpkg"
+    "../SWORD/SWORD_v17b_gpkg/na_sword_reaches_v17b.gpkg"
 )  # Path to target flowlines
 join_fl_layer = "demDerived_reaches_split_filtered_addedAttributes_crosswalked_0"  # Layer name of the join_fl (if GPKG or GDB)
 target_fl_layer = "reaches"  # Layer name of the target_fl (if GPKG or GDB)
@@ -51,6 +51,6 @@ def test_combined_riverjoin():
         # transfer_attributes=False,
         # node_spacing=400,  # specify spacing in meters; to get attribute to the extracted flowlines
         # node_number = 10 # if spacing is there, node_number should be None
-        target_nextdown_field="reach_id_dn",
+        target_nextdown_field="rch_id_dn",
     )
     print("Combined riverjoin workflow test completed successfully.")

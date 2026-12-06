@@ -57,7 +57,9 @@ class run_riverjoin:
         unique_id: str,
         unique_id_nextDown: str,
         target_reach_unique_id_field: str,
-        target_nextdown_field: str,
+        # Downstream-reach field of target_fl (e.g. "rch_id_dn" in SWORD), used by the
+        # bifurcation pass. Can be None (default) for targets without one, e.g. GEOGLOWS.
+        target_nextdown_field: Optional[str] = None,
         join_fl_reach_width_field: Optional[
             str
         ] = None,  # Required if run_bifurcation_pass=True
@@ -80,6 +82,12 @@ class run_riverjoin:
         run_bifurcation_pass: bool = True,
         width_preview_hops: int = 3,
         width_ratio_threshold: float = 0.5,
+        
+        # When False (default), the bifurcation pass applies the original
+        # skip rule. Set to True to keep every unextracted sibling even if its
+        # counterpart was already extracted (skip rule bypassed).
+        keep_extracted_siblings: bool = False,
+
         identifier: Optional[str] = None,
     ):
         self.join_fl = join_fl
@@ -109,6 +117,7 @@ class run_riverjoin:
         self.run_bifurcation_pass = run_bifurcation_pass
         self.width_preview_hops = width_preview_hops
         self.width_ratio_threshold = width_ratio_threshold
+        self.keep_extracted_siblings = keep_extracted_siblings
 
         self.identifier = identifier
 
@@ -126,6 +135,7 @@ class run_riverjoin:
             boundary=self.boundary,
             boundary_layer=self.boundary_layer,
             output_clip_layer=self.output_clip_layer,
+            target_nextdown_field=self.target_nextdown_field,  # only used to warn if the field is missing
         )
 
         # Buffer intersection
@@ -282,6 +292,7 @@ class run_riverjoin:
             join_fl_reach_width_field=self.join_fl_reach_width_field,  # can be None if user doesn't want to use width-based pruning, or if the field is not available in the dataset.
             width_preview_hops=self.width_preview_hops,
             width_ratio_threshold=self.width_ratio_threshold,
+            keep_extracted_siblings=self.keep_extracted_siblings, # False (default): apply the target-based skip rule; True: keep every unextracted sibling.
             join_fl_layer=self.join_fl_layer,
             identifier=self.identifier,
             # width_preview_hops and width_ratio_threshold will use defaults (3, 0.5)

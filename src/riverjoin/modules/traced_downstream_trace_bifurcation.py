@@ -18,9 +18,23 @@ class ReconstructDisconnectedBifurcation:
     """
     - Reads the initially extracted network (extract_gdf) and the full join flowline network (join_fl).
     - Finds NextDownIDs (unique_id_nextDown) that do not appear as HydroIDs in the extracted set.
-    - Traces upstream from each “disconnected end,” adding any missing reaches until hitting a node that is already in the extracted set or a dead-end.
+    - Traces downstream from each “disconnected end,” adding any missing reaches until hitting a node that is already in the extracted set or a dead-end.
     - Exports those “missing_reaches” to output_reach_gpkg/missing_reaches_{identifier}.
     - Merges them back into the extracted network, writing the final reconstructed network to output_final_reach_gpkg/output_final_reach_gpkg_{identifier}.
+
+    target_nextdown_field (default None):
+        Downstream-reach field of the target flowlines (e.g. "rch_id_dn" in SWORD),
+        used by the skip rule below. None, or a field that is not found, means every
+        target reach is treated as not bifurcated (a warning is printed if not found).
+
+    keep_extracted_siblings (default False):
+        Controls the sibling skip rule in find_disconnected_segments().
+        - True: keep every unextracted sibling, even when its counterpart was
+          already extracted (skip rule bypassed). Combine with
+          join_fl_reach_width_field=None to keep all siblings regardless of width.
+        - False (default): original behavior — a disconnected end is skipped when the
+          parent's target_nextdown_field is not bifurcated (<= 1 token) and a
+          sibling is already extracted; genuinely bifurcated parents are kept.
 
     Returns:
         Path to the final reconstructed feature class GeoPackage.
@@ -31,10 +45,19 @@ class ReconstructDisconnectedBifurcation:
         unique_id: str,
         unique_id_nextDown: str,
         join_fl: str,
-        target_nextdown_field: str,
+        # Downstream-reach field of the target flowlines (e.g. "rch_id_dn" in SWORD).
+        # None (default): every target reach is treated as not bifurcated.
+        target_nextdown_field: Optional[str] = None,
         join_fl_reach_width_field: Optional[str] = None,
         width_preview_hops: int = 3,
         width_ratio_threshold: float = 0.5,
+        # When False (default), the original skip behavior applies: a
+        # disconnected end is dropped when the parent's target_nextdown_field
+        # is NOT bifurcated (<= 1 token) AND a sibling is already extracted.
+        # Set to True to keep every unextracted sibling even if its
+        # counterpart was already extracted: the target-based skip rule in
+        # find_disconnected_segments() is bypassed entirely.
+        keep_extracted_siblings: bool = False,
         join_fl_layer: Optional[str] = None,
         identifier: Optional[str] = None,
     ):
@@ -45,6 +68,7 @@ class ReconstructDisconnectedBifurcation:
         self.join_fl_reach_width_field = join_fl_reach_width_field
         self.width_preview_hops = width_preview_hops
         self.width_ratio_threshold = width_ratio_threshold
+        self.keep_extracted_siblings = keep_extracted_siblings
         self.join_fl_layer = join_fl_layer
         self.identifier = identifier
 
@@ -205,11 +229,28 @@ class ReconstructDisconnectedBifurcation:
             tgt_next_tokens_per_row = self._series_tokens(tgt_next_series)
         else:
             # if field not present, treat as empty
+            if self.target_nextdown_field and not self.keep_extracted_siblings:
+                print(
+                    f"WARNING: target_nextdown_field '{self.target_nextdown_field}' not found in "
+                    f"layer '{self.joined_extracted_layer}'; every target reach is treated as "
+                    f"NOT bifurcated, so a disconnected end is skipped whenever a sibling "
+                    f"is already extracted."
+                )   # added on 12/05/2026
             tgt_next_tokens_per_row = pd.Series(
                 [[]] * len(self.extract_gdf), index=self.extract_gdf.index
             )
 
         for end in disconnected:
+            # If configured to keep every unextracted sibling, bypass the skip
+            # rule entirely: a disconnected end is always kept, regardless of
+            # whether a sibling was already extracted or whether the parent's
+            # target reach is bifurcated. This guarantees sibling branches are
+            # never dropped at this stage. (Width-based pruning may still apply
+            # later in trace_missing_segments() if a width field is provided.)
+            if self.keep_extracted_siblings:
+                self.disconnected_ends.append(end)
+                continue
+
             # locate parent rows where this 'end' is among the row's nextDown tokens
             parent_rows = self.nextdown_tokens_per_row.apply(lambda toks: end in toks)
             if not parent_rows.any():

@@ -172,6 +172,7 @@ class NodeExtractor:
         """
         minx, miny, maxx, maxy = bounds
         midx, midy = (minx + maxx) / 2.0, (miny + maxy) / 2.0
+        midx = ((midx + 180) % 360) - 180   # normalize 0-360 / >180 to -180..180
         zone = int((midx + 180) // 6) + 1
         return 32600 + zone if midy >= 0 else 32700 + zone
 
@@ -532,6 +533,7 @@ class JoinNearestFlowLineAttributes:
     def guess_utm_epsg(gdf: gpd.GeoDataFrame) -> int:
         minx, miny, maxx, maxy = gdf.total_bounds
         midx, midy = (minx + maxx) / 2.0, (miny + maxy) / 2.0
+        midx = ((midx + 180) % 360) - 180   # normalize 0-360 / >180 to -180..180
         zone = int((midx + 180) // 6) + 1
         return (32600 if midy >= 0 else 32700) + zone
 
