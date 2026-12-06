@@ -1,6 +1,6 @@
 [project]
 name = "riverjoin"
-version = "0.2.0"
+version = "0.2.1"
 description = "Spatially join two hydrographic datasets (e.g., SWORD, GEOGLOWS, MERIT, GRIT) based on flowlines, and transfer attributes between them."
 authors = [
   { name = "Supath Dhital", email = "sdhital@ua.edu" },
