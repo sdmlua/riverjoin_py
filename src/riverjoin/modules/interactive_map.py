@@ -1,6 +1,7 @@
 import os
 import io
 import geopandas as gpd
+import shapely
 import fiona
 import folium
 import contextlib
@@ -16,6 +17,20 @@ class VizualizeOutputInteractively:
     Saves map as HTML and optionally returns the Folium map object.
 
     Whatever the output in any steps, pass that layer, it will be vizualize the output interactively.
+
+    To keep the HTML map light, every layer is simplified (in meters, so it works
+    for both projected and geographic data), keeps only the column shown in its
+    tooltip, and has its coordinates rounded to about 0.1 m.
+
+    simplify_tolerance (default 1000):
+        Simplification of the background join flowlines, in meters.
+    layer_simplify_tolerance (default 10):
+        Simplification of all other layers (target, extracted, traced,
+        perpendicular lines), in meters. Use 0 to draw them at full detail.
+    tiles (default "Esri.WorldGrayCanvas"):
+        Basemap: any name known to xyzservices/folium (e.g. "OpenStreetMap",
+        "Esri.WorldImagery") or a tile URL. CARTO basemaps such as
+        "cartodbpositron" now need a CARTO API key.
     """
 
     def __init__(
@@ -29,6 +44,8 @@ class VizualizeOutputInteractively:
         unique_id: Optional[str] = None,
         join_fl_layer: Optional[str] = None,
         target_fl_layer: Optional[str] = None,
+        layer_simplify_tolerance: float = 10,
+        tiles: str = "Esri.WorldGrayCanvas",
     ):
         self.join_fl = join_fl
         self.join_fl_layer = join_fl_layer
@@ -48,6 +65,8 @@ class VizualizeOutputInteractively:
         self.identifier = identifier
         self.unique_id = unique_id
         self.simplify_tolerance = simplify_tolerance
+        self.layer_simplify_tolerance = layer_simplify_tolerance
+        self.tiles = tiles
 
         # Derived layer names
         if identifier:
@@ -79,79 +98,96 @@ class VizualizeOutputInteractively:
         else:
             self.visualize_join_and_target()
 
-    def visualize_join_and_target(self):
-        """Simplified display when no situation is found."""
+    @staticmethod
+    def _slim(gdf: gpd.GeoDataFrame, keep_col: Optional[str], tolerance_m: float) -> gpd.GeoDataFrame:
+        """
+        Make a layer light for the HTML map: keep only `keep_col` (the tooltip
+        column), simplify by `tolerance_m` meters (in Web Mercator), convert to
+        EPSG:4326 and round coordinates to 1e-6 degrees (about 0.1 m).
+        """
+        cols = [keep_col] if keep_col and keep_col in gdf.columns else []
+        gdf = gdf[cols + [gdf.geometry.name]]
+        gdf = gdf[gdf.geometry.notna() & ~gdf.geometry.is_empty]
+        if gdf.crs is None:
+            return gdf
+        if tolerance_m:
+            gdf = gdf.to_crs(3857)
+            gdf = gdf.set_geometry(
+                gdf.geometry.simplify(tolerance_m, preserve_topology=True)
+            )
+        gdf = gdf.to_crs(4326)
+        if hasattr(shapely, "set_precision"):  # shapely >= 2.0
+            gdf = gdf.copy()
+            gdf[gdf.geometry.name] = gpd.GeoSeries(
+                shapely.set_precision(gdf.geometry.values, 1e-6),
+                index=gdf.index,
+                crs=gdf.crs,
+            )
+        return gdf[~gdf.geometry.is_empty]
+
+    @staticmethod
+    def _tooltip(gdf: gpd.GeoDataFrame, col: Optional[str]):
+        """Tooltip column if present, else no tooltip."""
+        return col if col and col in gdf.columns else False
+
+    def _read_target(self) -> gpd.GeoDataFrame:
+        available_layers = fiona.listlayers(self.target_fl)
+        if self.target_fl_layer and self.target_fl_layer in available_layers:
+            return gpd.read_file(self.target_fl, layer=self.target_fl_layer)
+        return gpd.read_file(self.target_fl)
+
+    def _read_join_background(self) -> gpd.GeoDataFrame:
         if self.join_fl_layer is None:
             join_gdf = gpd.read_file(self.join_fl)
         else:
             join_gdf = gpd.read_file(self.join_fl, layer=self.join_fl_layer)
+        return self._slim(join_gdf, self.unique_id, self.simplify_tolerance)
 
-        join_simp = join_gdf.copy()
-        join_simp.geometry = join_simp.geometry.simplify(
-            tolerance=self.simplify_tolerance, preserve_topology=True
+    def _add_layer(self, gdf, name, color, weight, tooltip_col):
+        """Add one slimmed layer to the map (creating the map with the basemap if needed)."""
+        gdf = self._slim(gdf, tooltip_col, self.layer_simplify_tolerance)
+        kwargs = dict(
+            name=name,
+            color=color,
+            style_kwds={"weight": weight},
+            tooltip=self._tooltip(gdf, tooltip_col),
         )
-        available_layers = fiona.listlayers(self.target_fl)
-        if self.target_fl_layer and self.target_fl_layer in available_layers:
-            target_gdf = gpd.read_file(self.target_fl, layer=self.target_fl_layer)
+        if self.map is None:
+            self.map = gdf.explore(tiles=self.tiles, **kwargs)
         else:
-            target_gdf = gpd.read_file(self.target_fl)
+            gdf.explore(m=self.map, **kwargs)
 
-        # Base map
-        self.map = target_gdf.explore(
-            tiles="cartodbpositron",
-            name="Target flowlines",
-            color="#73B2FF",
-            style_kwds={"weight": 6},
-            tooltip=self.target_reach_unique_id_field,
-        )
-
+    def _add_join_background(self, name):
+        join_simp = self._read_join_background()
         join_simp.explore(
             m=self.map,
-            name="Join flowlines",
+            name=name,
             color="#732600",
             style_kwds={"weight": 0.5},
-            tooltip=self.unique_id,
+            tooltip=self._tooltip(join_simp, self.unique_id),
         )
+
+    def visualize_join_and_target(self):
+        """Simplified display when no situation is found."""
+        # Base map
+        self._add_layer(
+            self._read_target(), "Target flowlines", "#73B2FF", 6,
+            self.target_reach_unique_id_field,
+        )
+        self._add_join_background("Join flowlines")
 
         folium.LayerControl(collapsed=False).add_to(self.map)
         self.save_map()
 
     # Read and simplify join flowlines
     def run_situation(self):
-        if self.join_fl_layer is None:
-            self.join_fl = gpd.read_file(self.join_fl)
-        else:
-            self.join_fl = gpd.read_file(self.join_fl, layer=self.join_fl_layer)
-        join_simp = self.join_fl.copy()
-        join_simp.geometry = join_simp.geometry.simplify(
-            tolerance=self.simplify_tolerance, preserve_topology=True
-        )
-
-        # Base style for target & clipped
-        base_kwargs = dict(
-            color="#73B2FF",
-            style_kwds={"weight": 6},
-            tooltip=self.target_reach_unique_id_field,
-        )
-
         # Render based on situation
         if self.situation == "no_intersection":
-            available_layers = fiona.listlayers(self.target_fl)
-            if self.target_fl_layer in available_layers:
-                target_gdf = gpd.read_file(self.target_fl, layer=self.target_fl_layer)
-            else:
-                target_gdf = gpd.read_file(self.target_fl)
-
-            self.map = target_gdf.explore(
-                tiles="cartodbpositron", name="Target flowlines", **base_kwargs
+            self._add_layer(
+                self._read_target(), "Target flowlines", "#73B2FF", 6,
+                self.target_reach_unique_id_field,
             )
-            join_simp.explore(
-                m=self.map,
-                name="Join (simplified)",
-                color="#732600",
-                style_kwds={"weight": 0.5},
-                tooltip=self.unique_id,
-            )
+            self._add_join_background("Join (simplified)")
 
         # elif self.situation == "all_extracted":
         #     self.map = gpd.read_file(
@@ -173,47 +209,26 @@ class VizualizeOutputInteractively:
         #     )
 
         elif self.situation == "extract_upstream_others":
-            self.map = gpd.read_file(
-                self.output_reach_gpkg, layer=self.output_clip_layer
-            ).explore(tiles="cartodbpositron", name="Clipped target", **base_kwargs)
-            join_simp.explore(
-                m=self.map,
-                name="Join (simplified)",
-                color="#732600",
-                style_kwds={"weight": 0.5},
-                tooltip=self.unique_id,
+            self._add_layer(
+                gpd.read_file(self.output_reach_gpkg, layer=self.output_clip_layer),
+                "Clipped target", "#73B2FF", 6, self.target_reach_unique_id_field,
             )
-            gpd.read_file(
-                self.output_reach_point_perp_gpkg, layer=self.perp_notcross
-            ).explore(
-                m=self.map,
-                name="Perp notcross",
-                color="#000000",
-                style_kwds={"weight": 1},
-                tooltip=False,
+            self._add_join_background("Join (simplified)")
+            self._add_layer(
+                gpd.read_file(self.output_reach_point_perp_gpkg, layer=self.perp_notcross),
+                "Perp notcross", "#000000", 1, None,
             )
-            gpd.read_file(self.output_final_reach_gpkg, layer=self.final_layer).explore(
-                m=self.map,
-                name="Final reaches",
-                color="#E64C00",
-                style_kwds={"weight": 3},
-                tooltip=self.unique_id,
+            self._add_layer(
+                gpd.read_file(self.output_final_reach_gpkg, layer=self.final_layer),
+                "Final reaches", "#E64C00", 3, self.unique_id,
             )
-            gpd.read_file(
-                self.output_reach_point_perp_gpkg, layer=self.perp_filtered
-            ).explore(
-                m=self.map,
-                name="Perp filtered",
-                color="yellow",
-                style_kwds={"weight": 3},
-                tooltip=self.unique_id,
+            self._add_layer(
+                gpd.read_file(self.output_reach_point_perp_gpkg, layer=self.perp_filtered),
+                "Perp filtered", "yellow", 3, self.unique_id,
             )
-            gpd.read_file(self.output_reach_gpkg, layer=self.traced_layer).explore(
-                m=self.map,
-                name="Traced reaches",
-                color="#005CE6",
-                style_kwds={"weight": 3},
-                tooltip=self.unique_id,
+            self._add_layer(
+                gpd.read_file(self.output_reach_gpkg, layer=self.traced_layer),
+                "Traced reaches", "#005CE6", 3, self.unique_id,
             )
         else:
             raise ValueError(f"Unknown situation: {self.situation!r}")
