@@ -25,7 +25,8 @@ Hydrofabric datasets from different sources (NWM, SWORD, GeoGLOWS, MERIT, GRIT) 
 
 riverjoin_py/
 ├── docs/
-│   └── riverjoin_docs.ipynb        # Detailed documentation and usage examples
+│   ├── riverjoin_sword_geoglows.ipynb  # Example: SWORD and GEOGLOWS
+│   └── riverjoin_sword_grit.ipynb      # Example: SWORD and GRIT, with bifurcations
 ├── images/
 │   └── Flowchart_SpatialJoin.png   # Framework workflow diagram
 ├── src/
@@ -74,7 +75,16 @@ uv pip install riverjoin
 # OR
 pip install riverjoin
 ```
-**For detail usage, refer to the [riverjoin_docs.ipynb](./docs/riverjoin_docs.ipynb).**
+
+### Examples
+<hr style="border: 1px solid black; margin: 0;">
+
+| Notebook | Example |
+| --- | --- |
+| [riverjoin_sword_geoglows.ipynb](./docs/riverjoin_sword_geoglows.ipynb) | SWORD and GEOGLOWS, VPU 715 |
+| [riverjoin_sword_grit.ipynb](./docs/riverjoin_sword_grit.ipynb) | SWORD and GRIT (bifurcations), Pfafstetter basin 44 |
+
+Download the example data from [Zenodo](https://doi.org/10.5281/zenodo.24997853) and unzip it next to the notebooks. The interactive maps are in `riverjoin_0.2.1_example_maps.zip` on the [v0.2.1 release](https://github.com/sdmlua/riverjoin_py/releases/tag/v0.2.1).
 
 ### Citating This Tool
 <hr style="border: 1px solid black; margin: 0;">
